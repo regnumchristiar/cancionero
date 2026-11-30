@@ -29,13 +29,19 @@ let observador;
 let songs, byId, filter = '', query = '', limite = 60, scrollFrame = 0, timer;
 const ordenTitulo = titulo => titulo.replace(/^[^\p{L}\p{N}]+/u, '');
 function cargar() {
-  byId =
-      new Map([...(window.CATALOGO || []), ...(window.COMUNIDAD || []), ...locales].map(s => [s.id, s]));
+  const compartidas = [...cambiosCompartidos.values()].map(cambio => cambio.cancion);
+  byId = new Map([...(window.CATALOGO || []), ...(window.MMRC || []), ...(window.COMUNIDAD || []),
+      ...compartidas].map(s => [s.id, s]));
   for (const [id, cancion] of byId) {
     if (cancion.eliminada) byId.delete(id);
   }
   songs = [...byId.values()].sort(
       (a, b) => ordenTitulo(a.titulo).localeCompare(ordenTitulo(b.titulo), 'es', {sensitivity: 'base'}))
+}
+try {
+  incorporarCambios(read('compartidos', []));
+} catch {
+  // Si la copia local está dañada, al iniciar se vuelve a leer la versión en línea.
 }
 cargar();
 const paths = {
@@ -528,13 +534,7 @@ function misa(id) {
     window.descargarPDF({...b, cantos});
   };
 }
-function publicables() {
-  return [...new Map([...(window.COMUNIDAD || []), ...locales].map(s => [s.id, s])).values()]
-}
-function codigoComunidad() {
-  return 'window.COMUNIDAD = ' + JSON.stringify(publicables(), null, 2) + ';\n'
-}
-let administracionAbierta = false;
+let claveAdministrativa = '';
 async function validarClave(clave) {
   const salt = Uint8Array.from('a847cbde84380ff2497ffb3c31534a65'.match(/../g), par => parseInt(par, 16));
   const llave = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveBits']);
@@ -555,11 +555,12 @@ function pedirClave() {
     const estado = form.querySelector('[role=status]');
     boton.disabled = true;
     try {
-      const valida = await validarClave(campo.value);
+      const ingresada = campo.value;
+      const valida = await validarClave(ingresada);
       if (!form.isConnected) return;
       campo.value = '';
       if (valida) {
-        administracionAbierta = true;
+        claveAdministrativa = ingresada;
         route();
       } else {
         estado.textContent = 'Contraseña incorrecta. Volvé a intentarlo.';
@@ -572,9 +573,20 @@ function pedirClave() {
     }
   };
 }
-function admin(id) {
-  if (!administracionAbierta) return pedirClave();
-  let s = byId.get(id) || {titulo: '', texto: '', etiquetas: []};
+function pendientesAnteriores() {
+  if (!locales.length) return '';
+  return '<section class="formbox"><h2>Ediciones anteriores de este dispositivo</h2>' +
+      '<p>Elegí una para revisarla y guardarla en el repertorio compartido.</p>' +
+      locales.map(c => '<a class="book" href="#pendiente/' + encodeURIComponent(c.id) + '">' +
+          esc(c.titulo) + (c.eliminada ? ' · eliminación pendiente' : '') + '</a>').join('') + '</section>';
+}
+function admin(id, pendiente = null) {
+  if (!claveAdministrativa) return pedirClave();
+  const publicada = byId.get(id);
+  const s = (pendiente?.eliminada ? publicada : pendiente) || publicada ||
+      {titulo:pendiente?.titulo || '', texto:'', etiquetas:[]};
+  const revision = cambiosCompartidos.get(id)?.revision || 0;
+  const idEdicion = id || uid();
   app.innerHTML =
       '<div class="mast"><h1>Administrar canciones</h1><button class="tool" id="cerrar-admin">Cerrar sesión</button></div><label class="field">Elegir canción para editar<select id="edicion"><option value="">Nueva canción</option>' +
       songs
@@ -583,7 +595,7 @@ function admin(id) {
                   esc(c.titulo) + '</option>')
           .join('') +
       '</select></label><form id="editor" class="formbox"><h2>' +
-      (id ? 'Editar canción' : 'Nueva canción') +
+      (pendiente ? 'Revisar edición pendiente' : id ? 'Editar canción' : 'Nueva canción') +
       '</h2><label class="field">Título<input name="titulo" required maxlength="180" value="' +
       esc(s.titulo) + '"></label><fieldset><legend>Etiquetas</legend><div class="checks">' +
       etiquetas
@@ -593,14 +605,16 @@ function admin(id) {
           .join('') +
       '</div></fieldset><label class="field">Letra y acordes<span class="muted">Escribí los acordes en la línea superior. Usá espacios para ubicarlos sobre la sílaba y una línea vacía entre estrofas.</span><textarea name="texto" required spellcheck="false" wrap="off" placeholder="Do             Sol&#10;Cantemos al Señor">' +
       esc(s.texto) +
-      '</textarea></label><div class="actions"><button class="primary">Guardar en este dispositivo</button><button type="button" class="btn" id="vista">Vista previa</button>' +
+      '</textarea></label><div class="actions">' +
+      (pendiente?.eliminada ? '' : '<button class="primary">Guardar para todos</button>') +
+      '<button type="button" class="btn" id="vista">Vista previa</button>' +
       (id ? '<button type="button" class="tool" id="eliminar">Eliminar canción</button>' : '') +
-      '</div><div id="ensayo"></div></form><section class="formbox"><h2>Publicar en el repertorio común</h2><div id="publicacion"></div><details><summary>Publicación manual</summary><p>El archivo comunidad.js reúne las altas, ediciones y eliminaciones de este dispositivo con las que ya están publicadas. Descargalo y actualizalo en el repositorio con tu cuenta de GitHub. Los cambios estarán disponibles para todos cuando termine la publicación de GitHub Pages.</p><div class="actions"><button class="btn" id="exportar">Descargar comunidad.js</button><a class="btn" href="https://github.com/regnumchristiar/cancionero/upload/main" target="_blank" rel="noopener">Abrir repositorio ↗</a></div></details></section>';
+      '</div><p role="status" id="estado-editor"></p><div id="ensayo"></div></form>' + pendientesAnteriores();
   document.querySelector('#cerrar-admin').onclick = () => {
-    administracionAbierta = false;
-    route();
+    claveAdministrativa = '';
+    location.hash = 'admin';
+    pedirClave();
   };
-  prepararPublicacion();
   let ed = document.querySelector('#editor');
   app.querySelector('#edicion').onchange = e => location.hash =
       e.target.value ? 'editar/' + encodeURIComponent(e.target.value) : 'admin';
@@ -608,39 +622,55 @@ function admin(id) {
     app.querySelector('#ensayo').innerHTML =
         '<h3>' + esc(ed.elements.titulo.value) + '</h3>' + estrofas(ed.elements.texto.value)
   };
+  let guardando = false;
+  async function publicarCambio(cancion) {
+    if (guardando || !claveAdministrativa) return;
+    guardando = true;
+    const estado = ed.querySelector('#estado-editor');
+    ed.querySelectorAll('button').forEach(b => b.disabled = true);
+    estado.textContent = 'Guardando en el repertorio compartido…';
+    try {
+      await guardarCompartida(cancion, revision, claveAdministrativa);
+      if (pendiente) {
+        const restantes = read('locales', []).filter(c => c.id !== pendiente.id);
+        if (save('locales', restantes)) locales = restantes;
+      }
+      if (ed.isConnected) {
+        location.hash = cancion.eliminada ? 'admin' : 'canto/' + encodeURIComponent(cancion.id);
+        aviso(cancion.eliminada ? 'Canción eliminada del repertorio compartido.' : 'Canción guardada para todos.');
+      }
+    } catch (error) {
+      estado.textContent = error.name === 'TypeError' || error.name === 'TimeoutError' ?
+          'No se pudo confirmar el cambio. El formulario conserva tu edición para reintentar.' : error.message;
+      if ((cambiosCompartidos.get(id)?.revision || 0) !== revision) {
+        const revisar = document.createElement('button');
+        revisar.type = 'button'; revisar.className = 'btn';
+        revisar.textContent = 'Cargar versión compartida';
+        revisar.onclick = () => {
+          if (!confirm('¿Reemplazar este formulario con la versión compartida actual?')) return;
+          if (!byId.has(id)) { location.hash = 'admin'; return; }
+          if (pendiente) location.hash = 'editar/' + encodeURIComponent(id);
+          else admin(id);
+        };
+        estado.append(' ', revisar);
+      }
+    } finally {
+      guardando = false;
+      ed.querySelectorAll('button').forEach(b => b.disabled = false);
+    }
+  }
   if (id) ed.querySelector('#eliminar').onclick = () => {
-    if (!confirm('¿Eliminar «' + s.titulo + '» del repertorio de este dispositivo? Los cancioneritos ya guardados conservarán la canción.')) return;
-    const cambios = locales.filter(c => c.id !== id);
-    const publicada = [...(window.CATALOGO || []), ...(window.COMUNIDAD || [])].some(c => c.id === id);
-    if (publicada) cambios.push({id, titulo:s.titulo, eliminada:true});
-    if (!save('locales', cambios)) return;
-    locales = cambios;
-    cargar();
-    location.hash = 'admin';
-    aviso('Canción eliminada del repertorio local.');
+    if (confirm('¿Eliminar «' + s.titulo + '» del repertorio para todos? Los cancioneritos guardados conservarán la canción.'))
+      publicarCambio({id, titulo:s.titulo, eliminada:true});
   };
   ed.onsubmit = e => {
     e.preventDefault();
-    let f = new FormData(ed), et = f.getAll('etiqueta'), titulo = f.get('titulo').trim(),
-        texto = f.get('texto').replace(/\r/g, '').trimEnd();
-    if (!titulo || !texto.trim() || !et.length)
-      return aviso('Completá título, letra y al menos una etiqueta.');
-    let item = {id: id || uid(), titulo, etiquetas: et, texto, fuente: 'Edición de la comunidad'},
-        next = [...locales.filter(c => c.id !== item.id), item];
-    if (!save('locales', next)) return;
-    locales = next;
-    cargar();
-    location.hash = 'canto/' + encodeURIComponent(item.id);
-    aviso('Canción guardada en este dispositivo.')
+    if (pendiente?.eliminada) return;
+    const f = new FormData(ed), et = f.getAll('etiqueta'), titulo = f.get('titulo').trim();
+    const texto = f.get('texto').replace(/\r/g, '').trimEnd();
+    if (!titulo || !texto.trim() || !et.length) return aviso('Completá título, letra y al menos una etiqueta.');
+    publicarCambio({id:idEdicion, titulo, etiquetas:et, texto, fuente:'Edición de la comunidad'});
   };
-  document.querySelector('#exportar').onclick = () => {
-    let a = document.createElement('a'),
-        url = URL.createObjectURL(new Blob([codigoComunidad()], {type: 'application/javascript'}));
-    a.href = url;
-    a.download = 'comunidad.js';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000)
-  }
 }
 function perdido() {
   app.innerHTML = back('repertorio', 'Repertorio') +
@@ -689,12 +719,19 @@ function route() {
       break;
     case 'publicar':
       if (!libros.some(b => b.id === id)) perdido();
-      else if (!administracionAbierta) pedirClave();
+      else if (!claveAdministrativa) pedirClave();
       else prepararDia(libros.find(b => b.id === id));
       break;
     case 'admin':
       admin();
       break;
+    case 'pendiente': {
+      const pendiente = locales.find(c => c.id === id);
+      if (!claveAdministrativa) pedirClave();
+      else if (pendiente) admin(id, pendiente);
+      else perdido();
+      break;
+    }
     case 'editar':
       byId.has(id) ? admin(id) : perdido();
       break;
@@ -703,6 +740,13 @@ function route() {
   }
   document.title = (app.querySelector('h1')?.textContent || 'Cancionero') + ' · Regnum Christi'
 }
-window.addEventListener('hashchange', route);
 window.addEventListener('pagehide', stop);
-route();
+async function iniciar() {
+  app.textContent = 'Cargando el repertorio…';
+  let disponible = true;
+  try { await actualizarRepertorio(); } catch { disponible = false; }
+  window.addEventListener('hashchange', route);
+  route();
+  if (!disponible) aviso('No se pudo actualizar el repertorio. Se muestra la última versión disponible.');
+}
+iniciar();

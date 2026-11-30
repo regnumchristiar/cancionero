@@ -6,6 +6,7 @@ function cantosParaAsamblea(libro) {
   return libro.cantos.filter(c => libro.tipo === 'otro' || momentosAsamblea.includes(c.seccion))
       .map(c => ({...c, texto:c.texto.split(/\r?\n/).filter(l => {
         const musical = l.trim().replace(/\s+(?:R\.|\(Interior\)\.)$/i,'').replace(/^\(En (.+)\)$/i,'$1');
+        if (/^(?:capo\s+\d+|RE\* es DO corrido dos trastes)\.?$/i.test(musical)) return false;
         return lineaDeAcordes(musical) === null;
       })
         .map(l => l.replace(/\[([^\]]+)\]/g,(marca,contenido) => lineaDeAcordes(contenido) === null ? marca : '').trim())
