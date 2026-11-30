@@ -1,0 +1,708 @@
+'use strict';
+const momentos =
+    ['Entrada', 'Salmos', 'Varios de misa', 'Ofrenda', 'Comunión', 'Meditación', 'Salida', 'Especiales'];
+const temas = ['Adviento y Navidad', 'Cuaresma', 'Espíritu Santo', 'María'];
+const etiquetas = [...momentos, ...temas];
+const esc = s => String(s ?? '').replace(
+    /[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
+const normal = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const app = document.querySelector('#app');
+const read = (k, f) => {
+  try {
+    return JSON.parse(localStorage.getItem('rc-cantos-' + k)) ?? f
+  } catch {
+    return f
+  }
+};
+function save(k, v) {
+  try {
+    localStorage.setItem('rc-cantos-' + k, JSON.stringify(v));
+    return true
+  } catch {
+    alert('El navegador no pudo guardar los cambios. Revisá el espacio disponible.');
+    return false
+  }
+}
+let locales = read('locales', []), libros = read('misas', []),
+    prefs = read('lectura', {size: 16, doble: false, vel: 32});
+let observador;
+let songs, byId, filter = '', query = '', limite = 60, scrollFrame = 0, timer;
+const ordenTitulo = titulo => titulo.replace(/^[^\p{L}\p{N}]+/u, '');
+function cargar() {
+  byId =
+      new Map([...(window.CATALOGO || []), ...(window.COMUNIDAD || []), ...locales].map(s => [s.id, s]));
+  for (const [id, cancion] of byId) {
+    if (cancion.eliminada) byId.delete(id);
+  }
+  songs = [...byId.values()].sort(
+      (a, b) => ordenTitulo(a.titulo).localeCompare(ordenTitulo(b.titulo), 'es', {sensitivity: 'base'}))
+}
+cargar();
+const paths = {
+  music: 'M9 17V5l11-2v12 M9 8l11-2 M9 17c0 3-6 5-6 2s6-5 6-2 M20 15c0 3-6 5-6 2s6-5 6-2',
+  search: 'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  plus: 'M12 5v14 M5 12h14',
+  next: 'm9 5 7 7-7 7',
+  book: 'M3 4q6-2 9 2 3-4 9-2v15q-6-2-9 1-4-3-9-1z M12 6v14',
+  cross: 'M10 2h4v6h6v4h-6v10h-4V12H4V8h6z',
+  sun:
+      'M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  leaf: 'M20 3C7 3 2 9 5 16s17 4 15-13z M4 21 15 10',
+  cup: 'M6 3h12v5a6 6 0 0 1-12 0z M12 14v6 M7 21h10',
+  heart: 'M12 20 3 11C-1 2 9 1 12 7c3-6 13-5 9 4z',
+  door: 'M4 21V3h13v18 M2 21h18 M10 12h1',
+  star: 'm12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'
+};
+const icon = k =>
+    '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>';
+const symbols = ['door', 'book', 'cross', 'cup', 'cup', 'heart', 'sun', 'star'];
+const tag = t => '<span class="tag" data-color="' + (Math.max(0, etiquetas.indexOf(t)) % 4) + '">' +
+    esc(t) + '</span>';
+function aviso(msg) {
+  clearTimeout(timer);
+  document.querySelector('#aviso').textContent = msg;
+  timer = setTimeout(() => document.querySelector('#aviso').textContent = '', 3200)
+}
+function score() {
+  const c = document.querySelector('canvas');
+  if (!c) return;
+  const w = c.width = 900, h = c.height = 360, x = c.getContext('2d');
+  x.translate(-20, 15);
+  x.rotate(-.105);
+  x.strokeStyle = 'rgba(237,211,170,.34)';
+  x.fillStyle = 'rgba(237,211,170,.46)';
+  for (let r = 0; r < 3; r++) {
+    let y = 46 + r * 126;
+    for (let i = 0; i < 5; i++) {
+      x.beginPath();
+      x.moveTo(0, y + i * 10);
+      x.lineTo(w + 60, y + i * 10);
+      x.stroke()
+    }
+    for (let g = 0; g < 5; g++) {
+      let base = g * 208 + 17;
+      let pitches = [4, 2, 3, 1, 0, 3, 4, 6];
+      for (let j = 0; j < 4; j++) {
+        let a = base + j * 41, b = y + 5 * pitches[(j + g + r) % 8];
+        x.beginPath();
+        x.ellipse(a, b, 8, 5, -.38, 0, Math.PI * 2);
+        x.fill();
+        x.lineWidth = 2;
+        x.beginPath();
+        x.moveTo(a + 7, b);
+        x.lineTo(a + 7, b - 36);
+        x.stroke();
+        if (j === 1) {
+          x.beginPath();
+          x.moveTo(a + 7, b - 36);
+          x.lineTo(a + 48, y + 5 * pitches[(j + 1 + g + r) % 8] - 36);
+          x.lineWidth = 5;
+          x.stroke()
+        }
+      }
+      x.lineWidth = 1;
+      x.beginPath();
+      x.moveTo(base + 168, y);
+      x.lineTo(base + 168, y + 40);
+      x.stroke()
+    }
+  }
+}
+function filtro(t) {
+  let n = t ? songs.filter(s => s.etiquetas.includes(t)).length : songs.length;
+  return '<button class="filter ' + (t === filter ? 'active' : '') + '" data-filter="' + esc(t) +
+      '" aria-pressed="' + (t === filter) + '">' +
+      icon(symbols[momentos.indexOf(t)] || (t ? 'leaf' : 'music')) + esc(t || 'Todas las canciones') +
+      '<small>' + n + '</small></button>'
+}
+function repertorio() {
+  app.innerHTML =
+      '<section class="hero"><canvas aria-hidden="true"></canvas><p class="eyebrow">Música para la misa</p><h1>Cancionero <i>litúrgico</i></h1><a class="btn" href="#armar">' +
+      icon('plus') +
+      ' Armar un cancionerito</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
+      filtro('') + '<h3>Momentos de la misa</h3>' + momentos.map(filtro).join('') +
+      '<h3>Tiempos y devociones</h3>' + temas.map(filtro).join('') +
+      '</aside><section><div class="heading"><h2>' + esc(filter || 'Todas las canciones') +
+      '</h2><span id="count" class="count"></span></div><label class="search">' + icon('search') +
+      '<input id="buscar" type="search" aria-label="Buscar canción" placeholder="Buscar por título o letra" value="' +
+      esc(query) + '"></label><select class="mobile-filter" aria-label="Filtrar por etiqueta">' +
+      ['', ...etiquetas]
+          .map(
+              t => '<option value="' + esc(t) + '" ' + (filter === t ? 'selected' : '') + '>' +
+                  esc(t || 'Todas las canciones') + '</option>')
+          .join('') +
+      '</select><div id="lista"></div></section></div>';
+  score();
+  lista();
+  document.querySelector('#buscar').oninput = e => {
+    query = e.target.value;
+    limite = 60;
+    lista()
+  };
+  app.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => setFilter(b.dataset.filter));
+  app.querySelector('.mobile-filter').onchange = e => setFilter(e.target.value)
+}
+function setFilter(t) {
+  filter = t;
+  limite = 60;
+  repertorio()
+}
+function lista() {
+  const q = normal(query.trim()),
+        found = songs.filter(
+            s => (!filter || s.etiquetas.includes(filter)) &&
+                (!q || normal(s.titulo + ' ' + s.texto).includes(q)));
+  document.querySelector('#count').textContent =
+      found.length + ' ' + (found.length === 1 ? 'canción' : 'canciones');
+  let letter = '';
+  document.querySelector('#lista').innerHTML =
+      found.slice(0, limite)
+          .map(s => {
+            let k = ordenTitulo(s.titulo).charAt(0).toLocaleUpperCase('es'),
+                divider = k === letter ? '' : '<div class="group-label">' + esc(k) + '</div>';
+            letter = k;
+            return divider + '<a class="song" href="#canto/' + encodeURIComponent(s.id) +
+                '"><span class="music">' + icon('music') + '</span><div><div class="song-title">' +
+                esc(s.titulo) + '</div><div class="tags">' + s.etiquetas.map(tag).join('') +
+                '</div></div><span class="end">' + icon('next') + '</span></a>'
+          })
+          .join('') ||
+      (songs.length ? '<p class="empty">No encontramos canciones con esa búsqueda.</p>' :
+                      '<p>No se pudo cargar el catálogo.</p>');
+  if (found.length > limite) {
+    let b = document.createElement('button');
+    b.className = 'btn more';
+    b.textContent = 'Ver más canciones';
+    b.onclick = () => {
+      limite += 60;
+      lista()
+    };
+    document.querySelector('#lista').append(b)
+  }
+}
+const back = (dest, label) => '<a class="back" href="#' + dest + '">← ' + esc(label) + '</a>';
+const tonos = read('tonos', {});
+function esAcorde(linea) {
+  return lineaDeAcordes(linea) !== null;
+}
+function fichaMusical(canto) {
+  const pasos = tonos[canto.id] || 0;
+  const control = canto.texto.split('\n').some(esAcorde) ?
+      '<div class="tono" role="group" aria-label="Cambiar tono de '+esc(canto.titulo)+'"><strong>Tono</strong>' +
+      '<button class="tool" data-pasos="-1" aria-label="Bajar medio tono">−</button>' +
+      '<output aria-live="polite"></output><button class="tool" data-pasos="1" aria-label="Subir medio tono">+</button>' +
+      '<button class="tool original" data-pasos="0">Restablecer</button></div>' : '';
+  return '<div class="musica">'+control+estrofas(textoEnTono(canto.texto,pasos))+'</div>';
+}
+function activarTonos(cantos) {
+  const fichas = [...app.querySelectorAll('.musica')];
+  function mostrar(ficha,pasos) {
+    const estado = ficha.querySelector('output');
+    if (!estado) return;
+    const numero = Math.abs(pasos);
+    estado.textContent = pasos ? (pasos > 0 ? '+' : '−') +
+        (numero / 2).toLocaleString('es-AR') + (numero <= 2 ? ' tono' : ' tonos') : 'Original';
+    ficha.querySelector('.original').disabled = !pasos;
+  }
+  fichas.forEach((ficha,i) => {
+    const canto = cantos[i];
+    mostrar(ficha, tonos[canto.id] || 0);
+    ficha.querySelectorAll('[data-pasos]').forEach(boton => boton.onclick = () => {
+      const cambio = Number(boton.dataset.pasos);
+      const pasos = cambio ? (tonos[canto.id] || 0) + cambio : 0;
+      tonos[canto.id] = pasos;
+      save('tonos', tonos);
+      fichas.forEach((otra,j) => {
+        if (cantos[j].id !== canto.id) return;
+        otra.querySelector('.lyrics').outerHTML = estrofas(textoEnTono(cantos[j].texto,pasos));
+        mostrar(otra,pasos);
+      });
+      ajustarVersos(app.querySelector('.sheet'));
+    });
+  });
+}
+function estrofas(texto) {
+  return '<div class="lyrics">' +
+      texto.replace(/\r/g, '')
+          .trimEnd()
+          .split(/\n\s*\n/)
+          .map(s => {
+            let lines = s.split('\n'), p = '';
+            for (let i = 0; i < lines.length; i++) {
+              let l = lines[i], ch = esAcorde(l);
+              p += '<div class="pair">' + (ch ? '<span class="chord">' + esc(l) + '</span>' : esc(l));
+              if (ch && i + 1 < lines.length && !esAcorde(lines[i + 1])) p += '\n' + esc(lines[++i]);
+              p += '</div>'
+            }
+            return '<div class="verse">' + p + '</div>'
+          })
+          .join('') +
+      '</div>'
+}
+function controles() {
+  return '<div class="actions"><button class="tool" id="menos" aria-label="Achicar letra">A−</button><button class="tool" id="mas" aria-label="Agrandar letra">A+</button><button class="tool" id="cols" aria-pressed="' +
+      !!prefs.doble +
+      '">Dos columnas</button><button class="tool" id="scroll">▶ Desplazar</button><select id="vel" aria-label="Velocidad de desplazamiento">' +
+      [[16, 'Lento'], [32, 'Medio'], [52, 'Rápido']]
+          .map(
+              ([n, v]) => '<option value="' + n + '" ' + (n === prefs.vel ? 'selected' : '') + '>' + v +
+                  '</option>')
+          .join('') +
+      '</select></div>'
+}
+function stop() {
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+  document.querySelector('.scrollbar')?.remove();
+  let b = document.querySelector('#scroll');
+  if (b) b.textContent = '▶ Desplazar'
+}
+function lectura() {
+  let box = app.querySelector('.sheet');
+  function apply() {
+    box.style.setProperty('--letra', prefs.size + 'px');
+    box.classList.toggle('double', prefs.doble);
+    document.querySelector('#cols').setAttribute('aria-pressed', !!prefs.doble);
+    ajustarVersos(box)
+  }
+  apply();
+  observador = new ResizeObserver(() => ajustarVersos(box));
+  observador.observe(box);
+  for (let [k, d] of [['menos', -1], ['mas', 1]])
+    document.getElementById(k).onclick = () => {
+      prefs.size = Math.max(11, Math.min(30, prefs.size + d));
+      apply();
+      save('lectura', prefs)
+    };
+  document.querySelector('#cols').onclick = () => {
+    prefs.doble = !prefs.doble;
+    apply();
+    save('lectura', prefs);
+    if (prefs.doble && !matchMedia('(min-width:750px) and (orientation:landscape)').matches)
+      aviso('Las dos columnas se activan en tablet apaisada.')
+  };
+  document.querySelector('#vel').onchange = e => {
+    prefs.vel = Number(e.target.value);
+    save('lectura', prefs)
+  };
+  document.querySelector('#scroll').onclick = () => {
+    if (scrollFrame) {
+      stop();
+      return
+    }
+    let b = document.createElement('button');
+    b.className = 'scrollbar';
+    b.textContent = 'Ⅱ Pausar desplazamiento';
+    b.onclick = stop;
+    document.body.append(b);
+    document.querySelector('#scroll').textContent = 'Ⅱ Pausar';
+    let last = 0, rest = 0;
+    function move(t) {
+      if (last) {
+        rest += Math.min(100, t - last) * prefs.vel / 1000;
+        if (rest >= 1) {
+          scrollBy(0, Math.floor(rest));
+          rest %= 1
+        }
+      }
+      last = t;
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 1) {
+        stop();
+        return
+      }
+      scrollFrame = requestAnimationFrame(move)
+    }
+    scrollFrame = requestAnimationFrame(move)
+  }
+}
+function canto(id) {
+  let s = byId.get(id);
+  if (!s) return perdido();
+  app.innerHTML = back('repertorio', 'Repertorio') + '<div class="tags">' +
+      s.etiquetas.map(tag).join('') + '</div><h1>' + esc(s.titulo) + '</h1>' + controles() +
+      '<article class="sheet">' + fichaMusical(s) + '</article><p class="muted">Fuente · ' +
+      esc(s.fuente || 'Administración del cancionero') + '</p><a class="btn" href="#editar/' +
+      encodeURIComponent(id) + '">Editar canción</a>';
+  lectura();
+  activarTonos([s]);
+}
+function hoy() {
+  const d = new Date();
+  return [
+    d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')
+  ].join('-')
+}
+function fecha(s) {
+  return new Intl.DateTimeFormat('es-AR', {day: 'numeric', month: 'long', year: 'numeric'})
+      .format(new Date(s + 'T12:00:00'))
+}
+const secciones = [
+  'Entrada', 'Salmos', 'Aleluya', 'Ofrenda', 'Santo', 'Cordero', 'Comunión', 'Meditación', 'Salida',
+  'Especiales', 'Varios de misa'
+];
+const estandar = secciones.slice(0, 9);
+function uid() {
+  return globalThis.crypto?.randomUUID?.() ||
+      Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+}
+function misas() {
+  app.innerHTML = '<div class="mast"><h1>Mis cancioneritos</h1><a class="primary" href="#armar">' +
+      icon('plus') + ' Armar uno</a></div>' +
+      '<p class="muted">Tus cancioneritos se guardan solo en este navegador de este dispositivo.</p>' +
+      (libros.length ? libros
+                           .map(
+                               b => '<a class="book" href="#misa/' + encodeURIComponent(b.id) +
+                                   '"><span class="muted">' + esc(fecha(b.fecha)) + '</span><strong>' +
+                                   esc(b.titulo) + '</strong>' + b.cantos.length + ' cantos</a>')
+                           .join('') :
+                       '<p>Todavía no guardaste un cancionerito en este dispositivo.</p>')
+}
+function selector(s, id, guardada) {
+  let pref = s ? songs.filter(
+          c => ['Aleluya', 'Santo', 'Cordero'].includes(s) ? normal(c.titulo).includes(normal(s)) :
+                                                             c.etiquetas.includes(s)) : [],
+      ids = new Set(pref.map(c => c.id));
+  let options = l => l.map(
+                          c => '<option value="' + esc(c.id) + '" ' + (id === c.id ? 'selected' : '') +
+                              '>' + esc(c.titulo) + '</option>')
+                         .join('');
+  return '<select aria-label="Canción de ' + esc(s) + '"><option value="">Elegir canción…</option>' +
+      (guardada && !byId.has(id) ? '<option selected value="' + esc(id) + '">' +
+          esc(guardada.titulo) + ' (guardada en esta misa)</option>' : '') +
+      (pref.length ? '<optgroup label="Para este momento">' + options(pref) + '</optgroup>' : '') +
+      '<optgroup label="Resto del repertorio">' + options(songs.filter(c => !ids.has(c.id))) +
+      '</optgroup></select>'
+}
+function armar(id) {
+  let previo = libros.find(b => b.id === id), draft = read('borrador', null),
+      b = previo || draft ||
+      {titulo: '', fecha: hoy(), cantos: estandar.map(seccion => ({seccion, id: ''}))};
+  let tipo = b.tipo === 'otro' ? 'otro' : 'misa';
+  const listas = {};
+  app.innerHTML = back('misas', 'Mis cancioneritos') + '<h1>' + (previo ? 'Editar' : 'Armar') +
+      ' un cancionerito</h1><form class="formbox" id="builder"><label class="field">Tipo de cancionerito<select name="tipo"><option value="misa">Misa</option><option value="otro">Otro (por ejemplo, Adoración)</option></select></label><label class="field">Celebración<input name="titulo" placeholder="Misa de la comunidad" maxlength="140" value="' +
+      esc(b.titulo) +
+      '"></label><label class="field">Fecha de la celebración<input name="fecha" type="date" required value="' +
+      esc(b.fecha) +
+      '"></label><h2 id="encabezado-cantos">Cantos de la misa</h2><div id="slots"></div><div class="actions"><select id="sec" aria-label="Momento para agregar">' +
+      secciones.map(s => '<option>' + s + '</option>').join('') +
+      '</select><button type="button" class="btn" id="add">+ Agregar momento</button></div><button class="primary">Guardar cancionerito</button></form>';
+  let form = document.querySelector('#builder'), slots = form.querySelector('#slots');
+  const guardadas = new Map((previo?.cantos || []).map(c => [c.id, c]));
+  function values() {
+    return {
+      tipo, titulo: form.elements.titulo.value.trim(), fecha: form.elements.fecha.value,
+          cantos: [...slots.children].map(
+              row => ({seccion: row.dataset.sec, id: row.querySelector('select').value}))
+    }
+  }
+  function persist() {
+    if (!previo) save('borrador', values())
+  }
+  const multiples = ['Ofrenda', 'Comunión'];
+  const filasDe = seccion => [...slots.children].filter(fila => fila.dataset.sec === seccion);
+  function actualizarOpciones() {
+    for (const seccion of multiples) {
+      const filas = filasDe(seccion);
+      filas.forEach((fila, indice) => {
+        fila.querySelector('strong').textContent = filas.length > 1 ? seccion + ' ' + (indice + 1) : seccion;
+        fila.querySelector('select').setAttribute('aria-label', 'Canción de ' + seccion + ' ' + (indice + 1));
+        const boton = fila.querySelector('.agregar-canto');
+        boton.hidden = indice !== filas.length - 1 || filas.length >= 3;
+      });
+      const opcion = [...form.querySelector('#sec').options].find(o => o.value === seccion);
+      opcion.disabled = filas.length >= 3;
+    }
+    const libre = tipo === 'otro';
+    form.querySelector('#sec').hidden = libre;
+    form.querySelector('#add').disabled = !libre && form.querySelector('#sec').selectedOptions[0].disabled;
+    form.querySelector('#add').textContent = libre ? '+ Agregar canción' : '+ Agregar momento';
+    form.querySelector('#encabezado-cantos').textContent = libre ? 'Canciones' : 'Cantos de la misa';
+    form.elements.titulo.placeholder = libre ? 'Adoración al Santísimo' : 'Misa de la comunidad';
+    if (libre) [...slots.children].forEach((fila,i) => {
+      fila.querySelector('strong').textContent = 'Canción ' + (i + 1);
+      fila.querySelector('select').setAttribute('aria-label', 'Canción ' + (i + 1));
+    });
+  }
+  function agregarMomento(seccion, juntoAlGrupo) {
+    const filas = filasDe(seccion);
+    if (multiples.includes(seccion) && filas.length >= 3) return;
+    const siguiente = juntoAlGrupo && filas.length ? filas[filas.length - 1].nextElementSibling : null;
+    const fila = add(seccion, '');
+    if (siguiente) slots.insertBefore(fila, siguiente);
+    actualizarOpciones();
+    persist();
+    fila.querySelector('select').focus();
+  }
+  function add(s, id) {
+    let r = document.createElement('div');
+    r.className = 'slot';
+    r.dataset.sec = s;
+    r.innerHTML = '<strong>' + esc(s) + '</strong>' + selector(s, id, guardadas.get(id)) +
+        '<button class="tool" type="button" aria-label="Quitar este momento">×</button>';
+    r.querySelector('button').onclick = () => {
+      r.remove();
+      actualizarOpciones();
+      persist()
+    };
+    for (const [etiqueta, dir] of [['Subir', -1], ['Bajar', 1]]) {
+      let mover = document.createElement('button');
+      mover.type = 'button';
+      mover.className = 'tool';
+      mover.setAttribute('aria-label', etiqueta + ' ' + s);
+      mover.textContent = dir < 0 ? '↑' : '↓';
+      mover.onclick = () => {
+        if (dir < 0 && r.previousElementSibling) slots.insertBefore(r, r.previousElementSibling);
+        if (dir > 0 && r.nextElementSibling) slots.insertBefore(r.nextElementSibling, r);
+        actualizarOpciones();
+        persist()
+      };
+      r.append(mover)
+    }
+    if (multiples.includes(s)) {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'btn agregar-canto';
+      boton.textContent = '+ Agregar canto de ' + s;
+      boton.onclick = () => agregarMomento(s, true);
+      r.append(boton);
+    }
+    slots.append(r);
+    return r;
+  }
+  form.elements.tipo.value = tipo;
+  form.elements.tipo.onchange = () => {
+    listas[tipo] = values().cantos;
+    const elegidos = listas[tipo].filter(c => c.id);
+    tipo = form.elements.tipo.value;
+    const inicial = tipo === 'otro' ? (elegidos.length ? elegidos.map(c => ({...c,seccion:''})) : [{seccion:''}]) :
+        estandar.map(seccion => ({seccion}));
+    slots.replaceChildren();
+    (listas[tipo] || inicial).forEach(c => add(c.seccion, c.id));
+    actualizarOpciones();
+    persist();
+  };
+  b.cantos.forEach(c => add(c.seccion, c.id));
+  actualizarOpciones();
+  form.oninput = persist;
+  form.querySelector('#sec').onchange = actualizarOpciones;
+  form.querySelector('#add').onclick = () => agregarMomento(tipo === 'otro' ? '' : form.querySelector('#sec').value, false);
+  form.onsubmit = e => {
+    e.preventDefault();
+    let v = values();
+    v.cantos = v.cantos.filter(c => c.id).map(c => {
+      const cancion = byId.get(c.id) || guardadas.get(c.id);
+      return {...c, titulo: cancion.titulo, texto: cancion.texto};
+    });
+    for (const seccion of multiples) {
+      if (v.cantos.filter(c => c.seccion === seccion).length > 3)
+        return aviso('Elegí hasta tres canciones de ' + seccion + '.');
+    }
+    if (!v.cantos.length) return aviso('Elegí al menos una canción.');
+    let nuevo = {...v, titulo: v.titulo || (tipo === 'otro' ? 'Encuentro de adoración' : 'Misa de la comunidad'), id: previo?.id || uid()},
+        all = [nuevo, ...libros.filter(l => l.id !== nuevo.id)];
+    if (!save('misas', all)) return;
+    libros = all;
+    if (!previo) save('borrador', null);
+    location.hash = 'misa/' + nuevo.id
+  }
+}
+function misa(id) {
+  let b = libros.find(v => v.id === id);
+  if (!b) return perdido();
+  app.innerHTML = back('misas', 'Mis cancioneritos') + '<div class="eyebrow">' + esc(fecha(b.fecha)) +
+      '</div><h1>' + esc(b.titulo) +
+      '</h1><div class="actions"><button class="primary" id="pdf">↓ Descargar PDF</button><a class="btn" href="#armar/' +
+      encodeURIComponent(id) + '">Editar selección</a><a class="btn" href="#publicar/' +
+      encodeURIComponent(id) + '">Publicar como cancionero del día</a></div>' + controles() + '<article class="sheet">' +
+      b.cantos
+          .map(
+              c => '<section class="piece"><p class="eyebrow">' + esc(c.seccion) + '</p><h2>' +
+                  esc(c.titulo) + '</h2>' + fichaMusical(c) + '</section>')
+          .join('') +
+      '</article>';
+  lectura();
+  activarTonos(b.cantos);
+  document.querySelector('#pdf').onclick = () => {
+    const cantos = b.cantos.map(c => ({...c, texto: textoEnTono(c.texto, tonos[c.id] || 0)}));
+    window.descargarPDF({...b, cantos});
+  };
+}
+function publicables() {
+  return [...new Map([...(window.COMUNIDAD || []), ...locales].map(s => [s.id, s])).values()]
+}
+function codigoComunidad() {
+  return 'window.COMUNIDAD = ' + JSON.stringify(publicables(), null, 2) + ';\n'
+}
+let administracionAbierta = false;
+async function validarClave(clave) {
+  const salt = Uint8Array.from('a847cbde84380ff2497ffb3c31534a65'.match(/../g), par => parseInt(par, 16));
+  const llave = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt, iterations:310000}, llave, 256);
+  return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('') === 'a5453d39fa8bcd341cfc258dbd4e89c88fd6665dcaa7fb8e78fe6d819acdc238';
+}
+function pedirClave() {
+  app.innerHTML = back('repertorio', 'Repertorio') +
+      '<h1>Acceso a administración</h1><form class="formbox" id="acceso"><label class="field">Contraseña de administración' +
+      '<input type="password" name="clave" autocomplete="current-password" required></label>' +
+      '<button class="primary">Ingresar</button><p role="status"></p></form>';
+  const form = document.querySelector('#acceso');
+  const campo = form.elements.clave;
+  campo.focus();
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const boton = form.querySelector('button');
+    const estado = form.querySelector('[role=status]');
+    boton.disabled = true;
+    try {
+      const valida = await validarClave(campo.value);
+      if (!form.isConnected) return;
+      campo.value = '';
+      if (valida) {
+        administracionAbierta = true;
+        route();
+      } else {
+        estado.textContent = 'Contraseña incorrecta. Volvé a intentarlo.';
+        campo.focus();
+      }
+    } catch {
+      estado.textContent = 'Para verificar la contraseña, abrí la app por HTTPS o en la vista previa local.';
+    } finally {
+      boton.disabled = false;
+    }
+  };
+}
+function admin(id) {
+  if (!administracionAbierta) return pedirClave();
+  let s = byId.get(id) || {titulo: '', texto: '', etiquetas: []};
+  app.innerHTML =
+      '<div class="mast"><h1>Administrar canciones</h1><button class="tool" id="cerrar-admin">Cerrar sesión</button></div><label class="field">Elegir canción para editar<select id="edicion"><option value="">Nueva canción</option>' +
+      songs
+          .map(
+              c => '<option value="' + esc(c.id) + '" ' + (c.id === id ? 'selected' : '') + '>' +
+                  esc(c.titulo) + '</option>')
+          .join('') +
+      '</select></label><form id="editor" class="formbox"><h2>' +
+      (id ? 'Editar canción' : 'Nueva canción') +
+      '</h2><label class="field">Título<input name="titulo" required maxlength="180" value="' +
+      esc(s.titulo) + '"></label><fieldset><legend>Etiquetas</legend><div class="checks">' +
+      etiquetas
+          .map(
+              t => '<label><input type="checkbox" name="etiqueta" value="' + esc(t) + '" ' +
+                  (s.etiquetas.includes(t) ? 'checked' : '') + '> ' + esc(t) + '</label>')
+          .join('') +
+      '</div></fieldset><label class="field">Letra y acordes<span class="muted">Escribí los acordes en la línea superior. Usá espacios para ubicarlos sobre la sílaba y una línea vacía entre estrofas.</span><textarea name="texto" required spellcheck="false" wrap="off" placeholder="Do             Sol&#10;Cantemos al Señor">' +
+      esc(s.texto) +
+      '</textarea></label><div class="actions"><button class="primary">Guardar en este dispositivo</button><button type="button" class="btn" id="vista">Vista previa</button>' +
+      (id ? '<button type="button" class="tool" id="eliminar">Eliminar canción</button>' : '') +
+      '</div><div id="ensayo"></div></form><section class="formbox"><h2>Publicar en el repertorio común</h2><div id="publicacion"></div><details><summary>Publicación manual</summary><p>El archivo comunidad.js reúne las altas, ediciones y eliminaciones de este dispositivo con las que ya están publicadas. Descargalo y actualizalo en el repositorio con tu cuenta de GitHub. Los cambios estarán disponibles para todos cuando termine la publicación de GitHub Pages.</p><div class="actions"><button class="btn" id="exportar">Descargar comunidad.js</button><a class="btn" href="https://github.com/regnumchristiar/cancionero/upload/main" target="_blank" rel="noopener">Abrir repositorio ↗</a></div></details></section>';
+  document.querySelector('#cerrar-admin').onclick = () => {
+    administracionAbierta = false;
+    route();
+  };
+  prepararPublicacion();
+  let ed = document.querySelector('#editor');
+  app.querySelector('#edicion').onchange = e => location.hash =
+      e.target.value ? 'editar/' + encodeURIComponent(e.target.value) : 'admin';
+  app.querySelector('#vista').onclick = () => {
+    app.querySelector('#ensayo').innerHTML =
+        '<h3>' + esc(ed.elements.titulo.value) + '</h3>' + estrofas(ed.elements.texto.value)
+  };
+  if (id) ed.querySelector('#eliminar').onclick = () => {
+    if (!confirm('¿Eliminar «' + s.titulo + '» del repertorio de este dispositivo? Los cancioneritos ya guardados conservarán la canción.')) return;
+    const cambios = locales.filter(c => c.id !== id);
+    const publicada = [...(window.CATALOGO || []), ...(window.COMUNIDAD || [])].some(c => c.id === id);
+    if (publicada) cambios.push({id, titulo:s.titulo, eliminada:true});
+    if (!save('locales', cambios)) return;
+    locales = cambios;
+    cargar();
+    location.hash = 'admin';
+    aviso('Canción eliminada del repertorio local.');
+  };
+  ed.onsubmit = e => {
+    e.preventDefault();
+    let f = new FormData(ed), et = f.getAll('etiqueta'), titulo = f.get('titulo').trim(),
+        texto = f.get('texto').replace(/\r/g, '').trimEnd();
+    if (!titulo || !texto.trim() || !et.length)
+      return aviso('Completá título, letra y al menos una etiqueta.');
+    let item = {id: id || uid(), titulo, etiquetas: et, texto, fuente: 'Edición de la comunidad'},
+        next = [...locales.filter(c => c.id !== item.id), item];
+    if (!save('locales', next)) return;
+    locales = next;
+    cargar();
+    location.hash = 'canto/' + encodeURIComponent(item.id);
+    aviso('Canción guardada en este dispositivo.')
+  };
+  document.querySelector('#exportar').onclick = () => {
+    let a = document.createElement('a'),
+        url = URL.createObjectURL(new Blob([codigoComunidad()], {type: 'application/javascript'}));
+    a.href = url;
+    a.download = 'comunidad.js';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000)
+  }
+}
+function perdido() {
+  app.innerHTML = back('repertorio', 'Repertorio') +
+      '<h1>No se encontró esta página</h1><p>Los cancioneritos guardados están disponibles en el navegador donde los armaste.</p>'
+}
+function route() {
+  observador?.disconnect();
+  stop();
+  let [p = '', raw = ''] = location.hash.slice(1).split('/'), id;
+  try {
+    id = decodeURIComponent(raw)
+  } catch {
+    return perdido()
+  }
+  window.scrollTo(0, 0);
+  document.querySelectorAll('nav a').forEach(a => {
+    let active = a.hash ===
+        '#' +
+            ({canto: 'repertorio', misa: 'misas', armar: 'misas', editar: 'admin'}[p] || p ||
+             'repertorio');
+    a.classList.toggle('active', active);
+    if (active)
+      a.setAttribute('aria-current', 'page');
+    else
+      a.removeAttribute('aria-current')
+  });
+  switch (p) {
+    case '':
+    case 'repertorio':
+      repertorio();
+      break;
+    case 'canto':
+      canto(id);
+      break;
+    case 'misas':
+      misas();
+      break;
+    case 'armar':
+      armar(id);
+      break;
+    case 'misa':
+      misa(id);
+      break;
+    case 'dia':
+      verPublicacion();
+      break;
+    case 'publicar':
+      if (!libros.some(b => b.id === id)) perdido();
+      else if (!administracionAbierta) pedirClave();
+      else prepararDia(libros.find(b => b.id === id));
+      break;
+    case 'admin':
+      admin();
+      break;
+    case 'editar':
+      byId.has(id) ? admin(id) : perdido();
+      break;
+    default:
+      perdido()
+  }
+  document.title = (app.querySelector('h1')?.textContent || 'Cancionero') + ' · Regnum Christi'
+}
+window.addEventListener('hashchange', route);
+window.addEventListener('pagehide', stop);
+route();
