@@ -156,6 +156,13 @@ function repertorio() {
       '<optgroup label="Repertorio">' + ['', ...etiquetas].map(opcionFiltro).join('') +
       '</optgroup><optgroup label="Favoritas">' + personales.map(opcionFiltro).join('') + '</optgroup>' +
       '</select><div id="lista"></div></section></div>';
+  if (filter.startsWith(prefijoFavoritas)) {
+    const seleccion = songs.filter(s => coincideFiltro(s,filter));
+    const acciones = document.createElement('div');
+    acciones.className = 'actions';
+    app.querySelector('#lista').before(acciones);
+    botonesPDF(acciones, seleccion, nombreFiltro(filter));
+  }
   score();
   lista();
   document.querySelector('#buscar').oninput = e => {
@@ -292,7 +299,7 @@ function controles(cancion) {
               ([n, v]) => '<option value="' + n + '" ' + (n === prefs.vel ? 'selected' : '') + '>' + v +
                   '</option>')
           .join('') +
-      '</select>' + enlaces + '</div>'
+      '</select>' + (cancion ? '<button class="tool" id="solo-letra" aria-pressed="false">Ocultar acordes</button>' : '') + enlaces + '</div>'
 }
 function stop() {
   cancelAnimationFrame(scrollFrame);
@@ -456,6 +463,16 @@ function canto(id) {
       encodeURIComponent(id) + '">Editar canción</a>';
   lectura();
   activarTonos([s]);
+  const botonLetra = app.querySelector('#solo-letra');
+  botonLetra.onclick = () => {
+    const solo = botonLetra.getAttribute('aria-pressed') !== 'true';
+    botonLetra.setAttribute('aria-pressed', String(solo));
+    botonLetra.textContent = solo ? 'Mostrar acordes' : 'Ocultar acordes';
+    const hoja = app.querySelector('.sheet');
+    hoja.innerHTML = solo ? estrofas(soloLetra(s.texto)) : fichaMusical(s);
+    if (!solo) activarTonos([s]);
+    ajustarVersos(hoja);
+  };
   if (pista) activarSpotify(pista);
 }
 function hoy() {
@@ -776,6 +793,10 @@ function admin(id, pendiente = null) {
       '<button type="button" class="btn" id="vista">Vista previa</button>' +
       (id ? '<button type="button" class="tool" id="eliminar">Eliminar canción</button>' : '') +
       '</div><p role="status" id="estado-editor"></p><div id="ensayo"></div></form>' + pendientesAnteriores();
+  const respaldo = document.createElement('details');
+  respaldo.className = 'formbox';
+  app.querySelector('#administrar-dia').after(respaldo);
+  panelRespaldo(respaldo);
   administrarDia(app.querySelector('#administrar-dia'));
   document.querySelector('#cerrar-admin').onclick = () => {
     claveAdministrativa = '';

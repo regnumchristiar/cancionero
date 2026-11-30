@@ -3,7 +3,7 @@ const cacheName = 'rc-cancionero-pilar-v1';
 const archivos = ['./', 'index.html', 'estilo.css', 'regnum-christi.png', 'escudo-180.png',
   'escudo-192.png', 'escudo-512.png', 'escudo-adaptable.png', 'app.webmanifest', 'instalar.js',
   'app.js', 'catalogo.js', 'mmrc.js', 'comunidad.js', 'tono.js', 'pdf.js', 'lectura.js',
-  'publicar.js', 'ensayo.js', 'dia.js'];
+  'respaldo.js', 'publicar.js', 'ensayo.js', 'dia.js'];
 const urls = new Set(archivos.map(p => new URL(p, self.registration.scope).href));
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(archivos)));

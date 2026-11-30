@@ -2,9 +2,8 @@
 const enlaceAsamblea = 'https://regnumchristiar.github.io/cancionero/hoy/';
 const momentosAsamblea = ['Entrada', 'Ofrenda', 'Comunión', 'Meditación', 'Salida'];
 
-function cantosParaAsamblea(libro) {
-  return libro.cantos.filter(c => libro.tipo === 'otro' || momentosAsamblea.includes(c.seccion))
-      .map(c => ({...c, texto:unirAnotacionesMultilinea(c.texto).split(/\r?\n/).flatMap(linea => {
+function soloLetra(texto) {
+  return unirAnotacionesMultilinea(texto).split(/\r?\n/).flatMap(linea => {
         const l = partesGuitarra(linea).map(p => {
           if (!p.nota) return p.texto;
           return simbolo.test(p.texto.slice(1, -1)) ? '' : ' ';
@@ -15,7 +14,12 @@ function cantosParaAsamblea(libro) {
         if (/^(?:capo\s+\d+|RE\* es DO corrido dos trastes)\.?$/i.test(musical)) return [];
         return lineaDeAcordes(musical) === null ? [l.replace(/[ \t]{2,}/g, ' ')] : [];
       })
-        .join('\n').replace(/\n{3,}/g,'\n\n').trim()}))
+        .join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+
+function cantosParaAsamblea(libro) {
+  return libro.cantos.filter(c => libro.tipo === 'otro' || momentosAsamblea.includes(c.seccion))
+      .map(c => ({...c, texto:soloLetra(c.texto)}))
       .filter(c => c.texto);
 }
 
