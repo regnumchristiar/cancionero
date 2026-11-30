@@ -29,12 +29,12 @@ async function consultarDia() {
   if (!respuesta.ok) throw new Error('No se pudo consultar la publicación actual.');
   const datos = await respuesta.json();
   if (!Object.hasOwn(datos, 'libro')) throw new Error('Respuesta de publicación inválida.');
-  return datos.libro;
+  return datos;
 }
 
 async function leerPublicacion(url) {
   const vigente = await consultarDia();
-  return vigente || leerAnterior(url);
+  return vigente.blanqueada ? null : vigente.libro || leerAnterior(url);
 }
 
 async function leerAnterior(url) {
@@ -77,7 +77,7 @@ async function verPublicacion() {
 
 function prepararDia(libro) {
   // Publicar el tono elegido ahora, sin incluir el resto de los libros o preferencias del navegador.
-  const copia = {version:uid(), titulo:libro.titulo, fecha:libro.fecha, tipo:libro.tipo || 'misa',
+  const copia = {origenId:libro.id, version:uid(), titulo:libro.titulo, fecha:libro.fecha, tipo:libro.tipo || 'misa',
     cantos:libro.cantos.map(c => ({id:c.id, titulo:c.titulo, seccion:c.seccion,
       texto:textoEnTono(c.texto, tonos[c.id] || 0)}))};
   app.innerHTML = back('misa/'+encodeURIComponent(libro.id),'Volver al cancionerito')+
@@ -93,8 +93,9 @@ function prepararDia(libro) {
     boton.disabled = true;
     try {
       estado.textContent = 'Consultando la publicación actual…';
-      const vigente = await consultarDia();
-      const anterior = vigente || await leerAnterior('hoy/publicado.json');
+      const estadoDia = await consultarDia();
+      const vigente = estadoDia.libro;
+      const anterior = vigente || (!estadoDia.blanqueada && await leerAnterior('hoy/publicado.json'));
       if (!form.isConnected) return;
       if (vigente?.version !== copia.version && anterior &&
           !confirm('¿Reemplazar «'+anterior.titulo+'» por «'+copia.titulo+'» en el enlace público?')) {
@@ -117,4 +118,49 @@ function prepararDia(libro) {
     } catch(error) {estado.textContent = error.message}
     finally {boton.disabled = false}
   };
+}
+
+async function administrarDia(panel) {
+  panel.innerHTML = '<h2>Cancionerito publicado</h2><div aria-live="polite">Cargando…</div>';
+  const contenido = panel.querySelector('div');
+  try {
+    const datos = await consultarDia();
+    const libro = datos.blanqueada ? null : datos.libro || await leerAnterior('hoy/publicado.json');
+    if (!panel.isConnected) return;
+    if (!libro) {
+      contenido.textContent = 'No hay ningún cancionerito publicado. El QR está listo para la próxima celebración.';
+      return;
+    }
+    const local = libro.origenId && libros.find(b => b.id === libro.origenId);
+    contenido.innerHTML = '<h3>'+esc(libro.titulo)+'</h3><p>'+esc(fecha(libro.fecha))+' · '+
+        libro.cantos.length+' cantos</p><div class="actions"><a class="btn" href="#dia">Ver cancionerito</a>'+
+        '<button class="tool" data-retirar>Despublicar y blanquear el QR</button>'+
+        (local ? '<button class="tool" data-retirar data-local>Eliminar también de este dispositivo</button>' : '')+
+        '</div><p role="status"></p>';
+    for (const boton of contenido.querySelectorAll('[data-retirar]')) boton.onclick = async () => {
+      const tambienLocal = boton.hasAttribute('data-local');
+      if (!confirm('¿Retirar «'+libro.titulo+'» del enlace público'+
+          (tambienLocal ? ' y eliminar «'+local.titulo+'» de este dispositivo' : '')+'? El QR quedará sin celebración.')) return;
+      const botones = contenido.querySelectorAll('button');
+      botones.forEach(b => b.disabled = true);
+      const estado = contenido.querySelector('[role=status]');
+      try {
+        estado.textContent = 'Retirando la publicación…';
+        const r = await fetch(servicioDia, {method:'PUT', credentials:'omit', signal:AbortSignal.timeout(15000),
+          headers:{Authorization:'Bearer '+claveAdministrativa,'Content-Type':'application/json'},
+          body:JSON.stringify({libro:null, anterior:datos.libro?.version ?? null})});
+        if (r.status === 409) {
+          aviso('Otra persona cambió la publicación. Revisá el cancionerito actual.');
+          return administrarDia(panel);
+        }
+        if (!r.ok || (await r.json()).version !== null) throw new Error('No se pudo confirmar la baja. Revisá la conexión y la clave.');
+        if (tambienLocal) quitarLibroLocal(local.id);
+        await administrarDia(panel);
+      } catch (e) { estado.textContent = e.message; }
+      finally { botones.forEach(b => b.disabled = false); }
+    };
+  } catch {
+    contenido.innerHTML = '<p>No se pudo consultar la publicación.</p><button class="btn">Volver a intentar</button>';
+    contenido.querySelector('button').onclick = () => administrarDia(panel);
+  }
 }

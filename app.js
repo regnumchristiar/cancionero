@@ -513,6 +513,12 @@ function armar(id) {
     location.hash = 'misa/' + nuevo.id
   }
 }
+function quitarLibroLocal(id) {
+  const restantes = read('misas', libros).filter(libro => libro.id !== id);
+  if (!save('misas', restantes)) return false;
+  libros = restantes;
+  return true;
+}
 function misa(id) {
   let b = libros.find(v => v.id === id);
   if (!b) return perdido();
@@ -520,7 +526,7 @@ function misa(id) {
       '</div><h1>' + esc(b.titulo) +
       '</h1><div class="actions"><button class="primary" id="pdf">↓ Descargar PDF</button><a class="btn" href="#armar/' +
       encodeURIComponent(id) + '">Editar selección</a><a class="btn" href="#publicar/' +
-      encodeURIComponent(id) + '">Publicar como cancionero del día</a></div>' + controles() + '<article class="sheet">' +
+      encodeURIComponent(id) + '">Publicar como cancionero del día</a><a class="btn" href="#administrar-dia">Gestionar publicación</a><button class="tool" id="borrar-libro">Eliminar de este dispositivo</button></div>' + controles() + '<article class="sheet">' +
       b.cantos
           .map(
               c => '<section class="piece"><p class="eyebrow">' + esc(c.seccion) + '</p><h2>' +
@@ -529,6 +535,13 @@ function misa(id) {
       '</article>';
   lectura();
   activarTonos(b.cantos);
+  document.querySelector('#borrar-libro').onclick = () => {
+    if (!confirm('¿Eliminar «'+b.titulo+'» de este dispositivo? Si está publicado, podés retirarlo desde Administración.')) return;
+    if (quitarLibroLocal(id)) {
+      location.hash = 'misas';
+      aviso('Cancionerito eliminado de este dispositivo.');
+    }
+  };
   document.querySelector('#pdf').onclick = () => {
     const cantos = b.cantos.map(c => ({...c, texto: textoEnTono(c.texto, tonos[c.id] || 0)}));
     window.descargarPDF({...b, cantos});
@@ -588,7 +601,7 @@ function admin(id, pendiente = null) {
   const revision = cambiosCompartidos.get(id)?.revision || 0;
   const idEdicion = id || uid();
   app.innerHTML =
-      '<div class="mast"><h1>Administrar canciones</h1><button class="tool" id="cerrar-admin">Cerrar sesión</button></div><label class="field">Elegir canción para editar<select id="edicion"><option value="">Nueva canción</option>' +
+      '<div class="mast"><h1>Administrar canciones</h1><button class="tool" id="cerrar-admin">Cerrar sesión</button></div><section class="formbox" id="administrar-dia"></section><label class="field">Elegir canción para editar<select id="edicion"><option value="">Nueva canción</option>' +
       songs
           .map(
               c => '<option value="' + esc(c.id) + '" ' + (c.id === id ? 'selected' : '') + '>' +
@@ -610,6 +623,7 @@ function admin(id, pendiente = null) {
       '<button type="button" class="btn" id="vista">Vista previa</button>' +
       (id ? '<button type="button" class="tool" id="eliminar">Eliminar canción</button>' : '') +
       '</div><p role="status" id="estado-editor"></p><div id="ensayo"></div></form>' + pendientesAnteriores();
+  administrarDia(app.querySelector('#administrar-dia'));
   document.querySelector('#cerrar-admin').onclick = () => {
     claveAdministrativa = '';
     location.hash = 'admin';
@@ -722,6 +736,7 @@ function route() {
       else if (!claveAdministrativa) pedirClave();
       else prepararDia(libros.find(b => b.id === id));
       break;
+    case 'administrar-dia':
     case 'admin':
       admin();
       break;
