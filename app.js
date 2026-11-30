@@ -265,7 +265,8 @@ function estrofas(texto) {
           .join('') +
       '</div>'
 }
-function controles() {
+function controles(cancion) {
+  const enlaces = cancion ? enlaceMusical(cancion.spotify, 'Spotify') + enlaceMusical(cancion.youtube, 'YouTube') : '';
   return '<div class="actions"><button class="tool" id="menos" aria-label="Achicar letra">A−</button><button class="tool" id="mas" aria-label="Agrandar letra">A+</button><button class="tool" id="cols" aria-pressed="' +
       !!prefs.doble +
       '">Dos columnas</button><button class="tool" id="scroll">▶ Desplazar</button><select id="vel" aria-label="Velocidad de desplazamiento">' +
@@ -274,7 +275,7 @@ function controles() {
               ([n, v]) => '<option value="' + n + '" ' + (n === prefs.vel ? 'selected' : '') + '>' + v +
                   '</option>')
           .join('') +
-      '</select></div>'
+      '</select>' + enlaces + '</div>'
 }
 function stop() {
   cancelAnimationFrame(scrollFrame);
@@ -368,10 +369,9 @@ function canto(id) {
   let s = byId.get(id);
   if (!s) return perdido();
   app.innerHTML = back('repertorio', 'Repertorio') + '<div class="tags">' +
-      s.etiquetas.map(tag).join('') + '</div><h1>' + esc(s.titulo) + '</h1>' +
-      (s.autor ? '<p class="muted">Autor/a · ' + esc(s.autor) + '</p>' : '') +
-      '<div class="actions">' + estrella(s) + enlaceMusical(s.spotify,'Spotify') + enlaceMusical(s.youtube,'YouTube') +
-      '</div>' + controles() + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
+      s.etiquetas.map(tag).join('') + '</div><div class="titulo-canto"><h1>' + esc(s.titulo) + '</h1>' +
+      estrella(s) + '</div>' + (s.autor ? '<p class="muted autor-canto">Autor/a · ' + esc(s.autor) + '</p>' : '') +
+      controles(s) + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
       encodeURIComponent(id) + '">Editar canción</a>';
   lectura();
   activarTonos([s]);

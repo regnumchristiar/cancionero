@@ -15,3 +15,9 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 .estrella{display:inline-grid;place-items:center;min-width:44px;min-height:44px;background:transparent;color:var(--vino);border:0;border-radius:50%;cursor:pointer}
 .estrella:hover,.estrella:focus-visible{background:var(--suave)}
 .estrella[aria-pressed=true] .icon{fill:currentColor}
+
+.titulo-canto{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.titulo-canto h1{margin:0;min-width:0;overflow-wrap:anywhere}
+.titulo-canto .estrella{flex:none}
+.autor-canto{margin:14px 0 0}
+.actions #vel{font-size:13px}
