@@ -4,12 +4,17 @@ const momentosAsamblea = ['Entrada', 'Ofrenda', 'Comunión', 'Meditación', 'Sal
 
 function cantosParaAsamblea(libro) {
   return libro.cantos.filter(c => libro.tipo === 'otro' || momentosAsamblea.includes(c.seccion))
-      .map(c => ({...c, texto:c.texto.split(/\r?\n/).filter(l => {
+      .map(c => ({...c, texto:unirAnotacionesMultilinea(c.texto).split(/\r?\n/).flatMap(linea => {
+        const l = partesGuitarra(linea).map(p => {
+          if (!p.nota) return p.texto;
+          return simbolo.test(p.texto.slice(1, -1)) ? '' : ' ';
+        }).join('').replace(/ +([,.;:!?])/g, '$1').trim();
+        if (!l && linea.trim()) return [];
+
         const musical = l.trim().replace(/\s+(?:R\.|\(Interior\)\.)$/i,'').replace(/^\(En (.+)\)$/i,'$1');
-        if (/^(?:capo\s+\d+|RE\* es DO corrido dos trastes)\.?$/i.test(musical)) return false;
-        return lineaDeAcordes(musical) === null;
+        if (/^(?:capo\s+\d+|RE\* es DO corrido dos trastes)\.?$/i.test(musical)) return [];
+        return lineaDeAcordes(musical) === null ? [l.replace(/[ \t]{2,}/g, ' ')] : [];
       })
-        .map(l => l.replace(/\[([^\]]+)\]/g,(marca,contenido) => lineaDeAcordes(contenido) === null ? marca : '').trim())
         .join('\n').replace(/\n{3,}/g,'\n\n').trim()}))
       .filter(c => c.texto);
 }

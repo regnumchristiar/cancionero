@@ -12,7 +12,6 @@ function ajustarVersos(contenedor) {
   for (const par of contenedor.querySelectorAll('.pair')) {
     if (par.dataset.original === undefined) {
       par.dataset.original = par.textContent;
-      par.dataset.acorde = par.firstElementChild?.classList.contains('chord') ? '1' : '0';
     }
     if (Number(par.dataset.ancho) === maximo) continue;
     par.dataset.ancho = maximo;
@@ -43,7 +42,14 @@ function ajustarVersos(contenedor) {
         linea.textContent = notas;
         grupo.append(linea);
       }
-      grupo.append(document.createTextNode(letra.slice(inicio, fin).trimEnd()));
+      for (const parte of partesGuitarra(letra, inicio, Math.min(fin, letra.length))) {
+        if (parte.nota) {
+          const nota = document.createElement('span');
+          nota.className = 'chord';
+          nota.textContent = parte.texto;
+          grupo.append(nota);
+        } else grupo.append(document.createTextNode(parte.texto));
+      }
       frag.append(grupo);
       inicio = fin;
     }

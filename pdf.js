@@ -121,7 +121,7 @@
         y -= 21;
       }
       y -= 3;
-      const lineas = normalizar(canto.texto).replace(/\r\n?/g, "\n").split("\n").map(expandirTabs);
+      const lineas = normalizar(unirAnotacionesMultilinea(canto.texto)).replace(/\r\n?/g, "\n").split("\n").map(expandirTabs);
       for (let i = 0; i < lineas.length; i++) {
         const linea = lineas[i];
         if (!linea.trim()) {
@@ -131,6 +131,7 @@
         const cifrado = esAcorde(linea);
         const par = [linea];
         if (cifrado && lineas[i + 1]?.trim() && !esAcorde(lineas[i + 1])) par.push(lineas[++i]);
+        let columna = 0;
         for (const bloque of fragmentar(par, Math.floor(util / (10.8 * 0.6)))) {
           if (y < pie + 14 * (bloque.length - 1)) {
             nuevaPagina();
@@ -141,9 +142,15 @@
           }
           bloque.forEach((sub, indice) => {
             const esNota = indice === 0 && cifrado;
-            texto(sub, margen, y, esNota ? "MonoBold" : "Mono", 10.8, esNota ? acento : tinta);
+            let x = margen;
+            const partes = esNota ? [{texto:sub, nota:true}] : partesGuitarra(par[indice], columna, columna + sub.length);
+            for (const parte of partes) {
+              texto(parte.texto, x, y, parte.nota ? "MonoBold" : "Mono", 10.8, parte.nota ? acento : tinta);
+              x += parte.texto.length * 10.8 * 0.6;
+            }
             y -= 14;
           });
+          columna += Math.max(...bloque.map(sub => sub.length));
         }
       }
       y -= 18;

@@ -21,15 +21,64 @@ function moverNota(nombre, alteracion, pasos) {
   return nota;
 }
 
+// Los índices se cuentan sobre el texto original para mantener la alineación al envolver la línea.
+function anotacionesGuitarra(texto) {
+  const rangos = [];
+  let inicio = 0, nivel = 0;
+  for (let i = 0; i < texto.length; i++) {
+    if (texto[i] === '[') {
+      if (nivel++ === 0) inicio = i;
+    } else if (texto[i] === ']' && nivel && --nivel === 0) {
+      rangos.push([inicio, i + 1]);
+    }
+  }
+  return rangos;
+}
+
+function partesGuitarra(texto, desde = 0, hasta = texto.length) {
+  const partes = [];
+  let cursor = desde;
+  for (const [a, b] of anotacionesGuitarra(texto)) {
+    if (b <= desde || a >= hasta) continue;
+    const ini = Math.max(a, desde), fin = Math.min(b, hasta);
+    if (cursor < ini) partes.push({texto:texto.slice(cursor, ini), nota:false});
+    partes.push({texto:texto.slice(ini, fin), nota:true});
+    cursor = fin;
+  }
+  if (cursor < hasta) partes.push({texto:texto.slice(cursor, hasta), nota:false});
+  return partes;
+}
+
+function unirAnotacionesMultilinea(texto) {
+  if (!texto.includes('[')) return texto;
+  return partesGuitarra(texto).map(p => p.nota ? p.texto.replace(/\r?\n/g, ' ') : p.texto).join('');
+}
+
+function tokensMusicales(linea) {
+  const tokens = [];
+  let inicio = 0;
+  for (const parte of partesGuitarra(linea)) {
+    if (parte.nota) tokens.push({marca:parte.texto, index:inicio, nota:true});
+    else for (const m of parte.texto.matchAll(/\S+/g)) tokens.push({marca:m[0], index:inicio + m.index});
+    inicio += parte.texto.length;
+  }
+  return tokens;
+}
+
 // Devuelve null para la letra. Conserva la columna inicial de cada símbolo
 // mientras haya espacio, incluso si cambia la longitud del acorde anterior.
 function lineaDeAcordes(linea, pasos = 0) {
   const fuente = linea.replace(/\t/g, '    ');
   let salida = '', cantidad = 0, finAnterior = 0;
-  for (const token of fuente.matchAll(/\[intro\]|\(x\d+\)|\S+/gi)) {
-    const marca = token[0];
+  for (const token of tokensMusicales(fuente)) {
+    const marca = token.marca;
     let reemplazo = marca;
-    if (!/^(?:\[intro\]|intro:|\(x\d+\)|[.()|,:/–—-]+)$/i.test(marca)) {
+    if (token.nota) {
+      cantidad++;
+      const interior = marca.slice(1,-1);
+      if (pasos % 12 && simbolo.test(interior))
+        reemplazo = '[' + lineaDeAcordes(interior,pasos) + ']';
+    } else if (!/^(?:intro:|\(x\d+\)|[.()|,:/–—-]+)$/i.test(marca)) {
       // Separadores de compás y paréntesis rodean acordes en varios originales.
       const partes = marca.split(/([|–—-])/);
       for (let i = 0; i < partes.length; i += 2) {
@@ -58,6 +107,7 @@ function lineaDeAcordes(linea, pasos = 0) {
 }
 
 function textoEnTono(texto, pasos) {
+  texto = unirAnotacionesMultilinea(texto);
   if (!pasos || pasos % 12 === 0) return texto;
   return texto.split('\n').map(linea => lineaDeAcordes(linea,pasos) ?? linea).join('\n');
 }

@@ -227,7 +227,11 @@ function activarTonos(cantos) {
     });
   });
 }
+function letraConAnotaciones(linea) {
+  return partesGuitarra(linea).map(p => p.nota ? '<span class="chord">'+esc(p.texto)+'</span>' : esc(p.texto)).join('');
+}
 function estrofas(texto) {
+  texto = unirAnotacionesMultilinea(texto);
   return '<div class="lyrics">' +
       texto.replace(/\r/g, '')
           .trimEnd()
@@ -236,8 +240,8 @@ function estrofas(texto) {
             let lines = s.split('\n'), p = '';
             for (let i = 0; i < lines.length; i++) {
               let l = lines[i], ch = esAcorde(l);
-              p += '<div class="pair">' + (ch ? '<span class="chord">' + esc(l) + '</span>' : esc(l));
-              if (ch && i + 1 < lines.length && !esAcorde(lines[i + 1])) p += '\n' + esc(lines[++i]);
+              p += '<div class="pair" data-acorde="'+(ch ? '1' : '0')+'">' + (ch ? '<span class="chord">' + esc(l) + '</span>' : letraConAnotaciones(l));
+              if (ch && i + 1 < lines.length && !esAcorde(lines[i + 1])) p += '\n' + letraConAnotaciones(lines[++i]);
               p += '</div>'
             }
             return '<div class="verse">' + p + '</div>'
@@ -616,7 +620,7 @@ function admin(id, pendiente = null) {
               t => '<label><input type="checkbox" name="etiqueta" value="' + esc(t) + '" ' +
                   (s.etiquetas.includes(t) ? 'checked' : '') + '> ' + esc(t) + '</label>')
           .join('') +
-      '</div></fieldset><label class="field">Letra y acordes<span class="muted">Escribí los acordes en la línea superior. Usá espacios para ubicarlos sobre la sílaba y una línea vacía entre estrofas.</span><textarea name="texto" required spellcheck="false" wrap="off" placeholder="Do             Sol&#10;Cantemos al Señor">' +
+      '</div></fieldset><label class="field">Letra y acordes<span class="muted">Escribí los acordes en la línea superior. Usá espacios para ubicarlos sobre la sílaba y una línea vacía entre estrofas. Escribí las indicaciones para guitarra entre corchetes, por ejemplo [Capo x2].</span><textarea name="texto" required spellcheck="false" wrap="off" placeholder="Do             Sol&#10;Cantemos al Señor">' +
       esc(s.texto) +
       '</textarea></label><div class="actions">' +
       (pendiente?.eliminada ? '' : '<button class="primary">Guardar para todos</button>') +
