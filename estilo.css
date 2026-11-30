@@ -25,3 +25,15 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 #reproductor iframe{border:0;max-width:100%}
 
 #instalar-app[hidden]{display:none}
+.plataforma{display:inline-flex;align-items:center;align-self:center;color:var(--vino);height:15px}
+.plataforma .icon{height:15px;width:15px}
+.ajustes-canto{display:flex;flex-wrap:wrap;gap:10px;flex-basis:100%;align-items:end}
+.ajustes-canto[hidden]{display:none}
+.ajustes-canto label{display:grid;gap:3px;font-size:13px;color:var(--gris)}
+.ajustes-canto .semitonos{width:6em}
+.paso-vivo{position:sticky;bottom:0;background:var(--papel);padding:8px 0 max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--linea);z-index:2}
+.paso-vivo p{margin:0 0 6px}.paso-vivo>div{display:flex;gap:10px}.paso-vivo button{flex:1;min-height:46px}
+.indice-asamblea{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:22px}
+.indice-asamblea details>a{display:block;padding:6px 10px}.indice-asamblea summary{cursor:pointer}
+.piece[id]{scroll-margin-top:90px}
+#historial details{padding:8px 0}#historial pre{white-space:pre-wrap;overflow-wrap:anywhere}

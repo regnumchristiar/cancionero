@@ -25,7 +25,17 @@ function pdfAsamblea(libro) {
 
 function letrasAsamblea(libro) {
   const cantos = cantosParaAsamblea(libro);
-  return cantos.map(c => '<section class="piece">' +
+  const grupos = new Map();
+  cantos.forEach((c,i) => {
+    const nombre = c.seccion || 'Canciones';
+    if (!grupos.has(nombre)) grupos.set(nombre,[]);
+    grupos.get(nombre).push({c,i});
+  });
+  const indice = '<div class="indice-asamblea" aria-label="Ir a un canto">' + [...grupos].map(([nombre,lista]) =>
+      lista.length === 1 ? '<a class="btn" href="#asamblea-'+lista[0].i+'">'+esc(lista[0].c.seccion || lista[0].c.titulo)+'</a>' :
+      '<details><summary class="btn">'+esc(nombre)+'</summary>'+lista.map(({c,i}) =>
+          '<a href="#asamblea-'+i+'">'+esc(c.titulo)+'</a>').join('')+'</details>').join('')+'</div>';
+  return (cantos.length ? (document.querySelector('#celebracion') ? indice : '') : '') + cantos.map((c,i) => '<section id="asamblea-'+i+'" class="piece">' +
       (c.seccion ? '<p class="eyebrow">'+esc(c.seccion)+'</p>' : '') +
       '<h2>'+esc(c.titulo)+'</h2><div class="letra-publica">'+esc(c.texto)+'</div></section>').join('') ||
       '<p>Esta celebración no tiene cantos con letra para la asamblea.</p>';
@@ -61,7 +71,7 @@ function accesoAsamblea() {
       '<a class="back" href="'+enlaceAsamblea+'">'+enlaceAsamblea+'</a>';
 }
 
-async function verPublicacion() {
+async function verPublicacion(vivo = false) {
   app.innerHTML = '<h1>Cancionero del día</h1><div id="dia-activo" aria-live="polite">Cargando…</div>';
   const panel = app.querySelector('#dia-activo');
   try {
@@ -71,9 +81,10 @@ async function verPublicacion() {
       panel.textContent = 'Todavía no hay un cancionerito publicado.';
       return;
     }
-    const cantos = libro.cantos.map(c => ({...c,id:'dia/'+(libro.version || libro.fecha)+'/'+c.id}));
+    const cantos = libro.cantos.map((c,i) => ({...c,id:'dia/'+(libro.version || libro.fecha)+'/'+i+'/'+c.id}));
+    if (vivo) return enVivo({...libro,cantos}, '#dia');
     panel.innerHTML = '<div class="eyebrow">'+esc(fecha(libro.fecha))+'</div><h2>'+esc(libro.titulo)+'</h2>'+
-        '<details><summary>Enlace y QR para la asamblea</summary>'+accesoAsamblea()+'</details><div class="actions"><button class="btn" id="pdf-letras">Descargar PDF solo letras</button><button class="btn" id="pdf-acordes">Descargar PDF con acordes</button></div>'+controles()+
+        '<details><summary>Enlace y QR para la asamblea</summary>'+accesoAsamblea()+'</details><div class="actions"><a class="primary" href="#vivo-dia">En vivo</a><button class="btn" id="pdf-letras">Descargar PDF solo letras</button><button class="btn" id="pdf-acordes">Descargar PDF con acordes</button></div>'+controles()+
         '<article class="sheet">'+cantos.map(c => '<section class="piece">'+
         (c.seccion ? '<p class="eyebrow">'+esc(c.seccion)+'</p>' : '')+'<h2>'+esc(c.titulo)+'</h2>'+
         fichaMusical(c)+'</section>').join('')+'</article>';
@@ -89,9 +100,7 @@ async function verPublicacion() {
 
 function prepararDia(libro) {
   // Publicar el tono elegido ahora, sin incluir el resto de los libros o preferencias del navegador.
-  const copia = {origenId:libro.id, version:uid(), titulo:libro.titulo, fecha:libro.fecha, tipo:libro.tipo || 'misa',
-    cantos:libro.cantos.map(c => ({id:c.id, titulo:c.titulo, seccion:c.seccion,
-      texto:textoEnTono(c.texto, tonos[c.id] || 0)}))};
+  const copia = {...instantanea(libro), origenId:libro.id};
   app.innerHTML = back('misa/'+encodeURIComponent(libro.id),'Volver al cancionerito')+
       '<h1>Publicar cancionero del día</h1><h2>'+esc(libro.titulo)+'</h2><p>'+esc(fecha(libro.fecha))+
       '</p><details><summary>Vista previa de las letras para la asamblea</summary><article class="sheet">'+

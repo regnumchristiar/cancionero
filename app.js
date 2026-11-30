@@ -60,6 +60,8 @@ const paths = {
   cup: 'M6 3h12v5a6 6 0 0 1-12 0z M12 14v6 M7 21h10',
   heart: 'M12 20 3 11C-1 2 9 1 12 7c3-6 13-5 9 4z',
   door: 'M4 21V3h13v18 M2 21h18 M10 12h1',
+  spotify: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M5.5 9q6-3 13 1 M6.5 12q5-2.3 10.5 1 M8 15q4-1.5 8 1',
+  youtube: 'M5 5.5h14q3 0 3 3v7q0 3-3 3H5q-3 0-3-3v-7q0-3 3-3z M10 9l5 3-5 3z',
   star: 'm12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'
 };
 const icon = k =>
@@ -186,6 +188,8 @@ function lista() {
             return divider + '<div class="fila-canto"><a class="song" href="#canto/' + encodeURIComponent(s.id) +
                 '"><span class="music">' + icon('music') + '</span><div><div class="song-title">' +
                 esc(s.titulo) + '</div><div class="tags">' + s.etiquetas.map(tag).join('') +
+                [['spotify','Spotify'],['youtube','YouTube']].filter(([campo]) => s[campo]).map(([campo,nombre]) =>
+                    '<span class="plataforma" role="img" aria-label="Disponible en '+nombre+'" title="'+nombre+'">'+icon(campo)+'</span>').join('') +
                 '</div></div><span class="end">' + icon('next') + '</span></a>' + estrella(s) + '</div>'
           })
           .join('') ||
@@ -204,19 +208,28 @@ function lista() {
 }
 const back = (dest, label) => '<a class="back" href="#' + dest + '">← ' + esc(label) + '</a>';
 const tonos = read('tonos', {});
+// Los libros anteriores usaban el tono del repertorio. Conservar su sonido al independizarlos.
+if (libros.some(b => b.cantos.some(c => c.pasos == null))) {
+  libros = libros.map(b => ({...b,cantos:b.cantos.map(c => ({...c,pasos:c.pasos ?? tonos[c.id] ?? 0}))}));
+  save('misas',libros);
+}
 function esAcorde(linea) {
   return lineaDeAcordes(linea) !== null;
 }
+function pasosDe(canto) { return canto.pasos ?? tonos[canto.id] ?? 0; }
+function textoPreparado(canto) {
+  const nota = canto.indicacion ? '['+canto.indicacion+']\n' : '';
+  return nota + textoEnTono(canto.texto,pasosDe(canto));
+}
 function fichaMusical(canto) {
-  const pasos = tonos[canto.id] || 0;
   const control = canto.texto.split('\n').some(esAcorde) ?
       '<div class="tono" role="group" aria-label="Cambiar tono de '+esc(canto.titulo)+'"><strong>Tono</strong>' +
       '<button class="tool" data-pasos="-1" aria-label="Bajar medio tono">−</button>' +
       '<output aria-live="polite"></output><button class="tool" data-pasos="1" aria-label="Subir medio tono">+</button>' +
       '<button class="tool original" data-pasos="0">Restablecer</button></div>' : '';
-  return '<div class="musica">'+control+estrofas(textoEnTono(canto.texto,pasos))+'</div>';
+  return '<div class="musica">'+control+estrofas(textoPreparado(canto))+'</div>';
 }
-function activarTonos(cantos) {
+function activarTonos(cantos, guardarTono) {
   const fichas = [...app.querySelectorAll('.musica')];
   function mostrar(ficha,pasos) {
     const estado = ficha.querySelector('output');
@@ -228,15 +241,19 @@ function activarTonos(cantos) {
   }
   fichas.forEach((ficha,i) => {
     const canto = cantos[i];
-    mostrar(ficha, tonos[canto.id] || 0);
+    mostrar(ficha, pasosDe(canto));
     ficha.querySelectorAll('[data-pasos]').forEach(boton => boton.onclick = () => {
       const cambio = Number(boton.dataset.pasos);
-      const pasos = cambio ? (tonos[canto.id] || 0) + cambio : 0;
-      tonos[canto.id] = pasos;
-      save('tonos', tonos);
+      const pasos = cambio ? pasosDe(canto) + cambio : 0;
+      if (guardarTono) {
+        if (!guardarTono(canto,pasos)) return;
+      } else {
+        tonos[canto.id] = pasos;
+        save('tonos', tonos);
+      }
       fichas.forEach((otra,j) => {
-        if (cantos[j].id !== canto.id) return;
-        otra.querySelector('.lyrics').outerHTML = estrofas(textoEnTono(cantos[j].texto,pasos));
+        if (guardarTono ? cantos[j] !== canto : cantos[j].id !== canto.id) return;
+        otra.querySelector('.lyrics').outerHTML = estrofas(textoPreparado(cantos[j]));
         mostrar(otra,pasos);
       });
       ajustarVersos(app.querySelector('.sheet'));
@@ -488,13 +505,18 @@ function selector(s, id, guardada) {
       '<optgroup label="Resto del repertorio">' + options(songs.filter(c => !ids.has(c.id))) +
       '</optgroup></select>'
 }
-function armar(id) {
+function armar(id, duplicar = false) {
   let previo = libros.find(b => b.id === id), draft = read('borrador', null),
       b = previo || draft ||
       {titulo: '', fecha: hoy(), cantos: estandar.map(seccion => ({seccion, id: ''}))};
+  if (duplicar) {
+    if (!previo) return perdido();
+    b = {...previo, fecha:hoy()};
+    previo = null;
+  }
   let tipo = b.tipo === 'otro' ? 'otro' : 'misa';
   const listas = {};
-  app.innerHTML = back('misas', 'Mis cancioneritos') + '<h1>' + (previo ? 'Editar' : 'Armar') +
+  app.innerHTML = back('misas', 'Mis cancioneritos') + '<h1>' + (duplicar ? 'Duplicar' : previo ? 'Editar' : 'Armar') +
       ' un cancionerito</h1><form class="formbox" id="builder"><label class="field">Tipo de cancionerito<select name="tipo"><option value="misa">Misa</option><option value="otro">Otro (por ejemplo, Adoración)</option></select></label><label class="field">Título<input name="titulo" placeholder="Misa de la comunidad" maxlength="140" value="' +
       esc(b.titulo) +
       '"></label><label class="field">Fecha<input name="fecha" type="date" required value="' +
@@ -503,16 +525,16 @@ function armar(id) {
       secciones.map(s => '<option>' + s + '</option>').join('') +
       '</select><button type="button" class="btn" id="add">+ Agregar momento</button></div><button class="primary">Guardar cancionerito</button></form>';
   let form = document.querySelector('#builder'), slots = form.querySelector('#slots');
-  const guardadas = new Map((previo?.cantos || []).map(c => [c.id, c]));
+  const guardadas = new Map(b.cantos.filter(c => c.texto).map(c => [c.id, c]));
   function values() {
     return {
       tipo, titulo: form.elements.titulo.value.trim(), fecha: form.elements.fecha.value,
           cantos: [...slots.children].map(
-              row => ({seccion: row.dataset.sec, id: row.querySelector('select').value}))
+              row => ({seccion: row.dataset.sec, id: row.querySelector('select').value, pasos:Number(row.querySelector('.semitonos').value), indicacion:row.querySelector('.indicacion').value.trim().replace(/^\[|\]$/g,'')}))
     }
   }
   function persist() {
-    if (!previo) save('borrador', values())
+    if (!previo && !duplicar) save('borrador', values())
   }
   const multiples = ['Ofrenda', 'Comunión'];
   const filasDe = seccion => [...slots.children].filter(fila => fila.dataset.sec === seccion);
@@ -549,7 +571,7 @@ function armar(id) {
     persist();
     fila.querySelector('select').focus();
   }
-  function add(s, id) {
+  function add(s, id, seleccion = {}) {
     let r = document.createElement('div');
     r.className = 'slot';
     r.dataset.sec = s;
@@ -582,6 +604,22 @@ function armar(id) {
       boton.onclick = () => agregarMomento(s, true);
       r.append(boton);
     }
+    const ajustes = document.createElement('div');
+    ajustes.className = 'ajustes-canto';
+    ajustes.innerHTML = '<label>Tono (semitonos) <input class="semitonos" type="number" step="1"></label>' +
+        '<label>Indicación para músicos <input class="indicacion" maxlength="140" placeholder="[Capo 2]"></label>';
+    const elemento = r.querySelector('select');
+    const tono = ajustes.querySelector('.semitonos'), nota = ajustes.querySelector('.indicacion');
+    tono.value = seleccion.pasos ?? tonos[id] ?? 0;
+    nota.value = seleccion.indicacion || '';
+    ajustes.hidden = !elemento.value;
+    elemento.onchange = () => {
+      tono.value = tonos[elemento.value] || 0;
+      nota.value = '';
+      ajustes.hidden = !elemento.value;
+      persist();
+    };
+    r.append(ajustes);
     slots.append(r);
     return r;
   }
@@ -593,11 +631,11 @@ function armar(id) {
     const inicial = tipo === 'otro' ? (elegidos.length ? elegidos.map(c => ({...c,seccion:''})) : [{seccion:''}]) :
         estandar.map(seccion => ({seccion}));
     slots.replaceChildren();
-    (listas[tipo] || inicial).forEach(c => add(c.seccion, c.id));
+    (listas[tipo] || inicial).forEach(c => add(c.seccion, c.id, c));
     actualizarOpciones();
     persist();
   };
-  b.cantos.forEach(c => add(c.seccion, c.id));
+  b.cantos.forEach(c => add(c.seccion, c.id, c));
   actualizarOpciones();
   form.oninput = persist;
   form.querySelector('#sec').onchange = actualizarOpciones;
@@ -606,7 +644,7 @@ function armar(id) {
     e.preventDefault();
     let v = values();
     v.cantos = v.cantos.filter(c => c.id).map(c => {
-      const cancion = byId.get(c.id) || guardadas.get(c.id);
+      const cancion = guardadas.get(c.id) || byId.get(c.id);
       return {...c, titulo: cancion.titulo, texto: cancion.texto};
     });
     for (const seccion of multiples) {
@@ -615,10 +653,10 @@ function armar(id) {
     }
     if (!v.cantos.length) return aviso('Elegí al menos una canción.');
     let nuevo = {...v, titulo: v.titulo || (tipo === 'otro' ? 'Encuentro de adoración' : 'Misa de la comunidad'), id: previo?.id || uid()},
-        all = [nuevo, ...libros.filter(l => l.id !== nuevo.id)];
+        all = [nuevo, ...read('misas',libros).filter(l => l.id !== nuevo.id)];
     if (!save('misas', all)) return;
     libros = all;
-    if (!previo) save('borrador', null);
+    if (!previo && !duplicar) save('borrador', null);
     location.hash = 'misa/' + nuevo.id
   }
 }
@@ -633,7 +671,8 @@ function misa(id) {
   if (!b) return perdido();
   app.innerHTML = back('misas', 'Mis cancioneritos') + '<div class="eyebrow">' + esc(fecha(b.fecha)) +
       '</div><h1>' + esc(b.titulo) +
-      '</h1><div class="actions"><button class="primary" id="pdf">↓ Descargar PDF</button><a class="btn" href="#armar/' +
+      '</h1><div class="actions"><a class="primary" href="#vivo/'+encodeURIComponent(id)+'">En vivo</a>' +
+      '<a class="btn" href="#duplicar/'+encodeURIComponent(id)+'">Usar como base</a><a class="btn" href="#compartir/'+encodeURIComponent(id)+'">Compartir borrador</a><button class="btn" id="pdf">↓ Descargar PDF</button><a class="btn" href="#armar/' +
       encodeURIComponent(id) + '">Editar selección</a><a class="btn" href="#publicar/' +
       encodeURIComponent(id) + '">Publicar como cancionero del día</a><a class="btn" href="#administrar-dia">Gestionar publicación</a><button class="tool" id="borrar-libro">Eliminar de este dispositivo</button></div>' + controles() + '<article class="sheet">' +
       b.cantos
@@ -643,7 +682,7 @@ function misa(id) {
           .join('') +
       '</article>';
   lectura();
-  activarTonos(b.cantos);
+  activarTonos(b.cantos, (c,pasos) => guardarTonoLibro(b,c,pasos));
   document.querySelector('#borrar-libro').onclick = () => {
     if (!confirm('¿Eliminar «'+b.titulo+'» de este dispositivo? Si está publicado, podés retirarlo desde Administración.')) return;
     if (quitarLibroLocal(id)) {
@@ -652,7 +691,7 @@ function misa(id) {
     }
   };
   document.querySelector('#pdf').onclick = () => {
-    const cantos = b.cantos.map(c => ({...c, texto: textoEnTono(c.texto, tonos[c.id] || 0)}));
+    const cantos = b.cantos.map(c => ({...c, texto: textoPreparado(c)}));
     window.descargarPDF({...b, cantos});
   };
 }
@@ -705,18 +744,19 @@ function pendientesAnteriores() {
 function admin(id, pendiente = null) {
   if (!claveAdministrativa) return pedirClave();
   const publicada = byId.get(id);
+  const baja = cambiosCompartidos.get(id)?.cancion;
   const s = (pendiente?.eliminada ? publicada : pendiente) || publicada ||
-      {titulo:pendiente?.titulo || '', texto:'', etiquetas:[]};
+      {titulo:pendiente?.titulo || baja?.titulo || '', texto:'', etiquetas:[]};
   const revision = cambiosCompartidos.get(id)?.revision || 0;
   const idEdicion = id || uid();
   app.innerHTML =
       '<div class="mast"><h1>Administrar canciones</h1><button class="tool" id="cerrar-admin">Cerrar sesión</button></div><section class="formbox" id="administrar-dia"></section><label class="field">Elegir canción para editar<select id="edicion"><option value="">Nueva canción</option>' +
-      songs
+      [...songs,...[...cambiosCompartidos.values()].map(v=>v.cancion).filter(c=>c.eliminada)]
           .map(
               c => '<option value="' + esc(c.id) + '" ' + (c.id === id ? 'selected' : '') + '>' +
-                  esc(c.titulo) + '</option>')
+                  esc(c.titulo) + (c.eliminada ? ' (eliminada)' : '') + '</option>')
           .join('') +
-      '</select></label><form id="editor" class="formbox"><h2>' +
+      '</select></label>' + (id ? '<details id="historial" class="formbox"><summary>Historial de versiones</summary><div></div></details>' : '') + '<form id="editor" class="formbox"><h2>' +
       (pendiente ? 'Revisar edición pendiente' : id ? 'Editar canción' : 'Nueva canción') +
       '</h2><label class="field">Título<input name="titulo" required maxlength="180" value="' +
       esc(s.titulo) + '"></label>' +
@@ -786,6 +826,7 @@ function admin(id, pendiente = null) {
       ed.querySelectorAll('button').forEach(b => b.disabled = false);
     }
   }
+  if (id) iniciarHistorial(id, ed, publicarCambio);
   if (id) ed.querySelector('#eliminar').onclick = () => {
     if (confirm('¿Eliminar «' + s.titulo + '» del repertorio para todos? Los cancioneritos guardados conservarán la canción.'))
       publicarCambio({id, titulo:s.titulo, eliminada:true});
@@ -804,6 +845,7 @@ function perdido() {
       '<h1>No se encontró esta página</h1><p>Los cancioneritos guardados están disponibles en el navegador donde los armaste.</p>'
 }
 function route() {
+  salirDeVivo();
   reproductorSpotify?.destroy();
   reproductorSpotify = null;
   observador?.disconnect();
@@ -840,6 +882,20 @@ function route() {
     case 'armar':
       armar(id);
       break;
+    case 'duplicar': armar(id,true); break;
+    case 'vivo': {
+      const libro = libros.find(b => b.id === id);
+      if (libro) enVivo(libro, '#misa/'+encodeURIComponent(id), (c,pasos) => guardarTonoLibro(libro,c,pasos));
+      else perdido();
+      break;
+    }
+    case 'compartir': {
+      const libro = libros.find(b => b.id === id);
+      if (!libro) perdido(); else if (!claveAdministrativa) pedirClave(); else compartirEnsayo(libro);
+      break;
+    }
+    case 'ensayo': case 'vivo-ensayo': verEnsayo(id,p==='vivo-ensayo'); break;
+    case 'vivo-dia': verPublicacion(true); break;
     case 'misa':
       misa(id);
       break;
@@ -863,7 +919,7 @@ function route() {
       break;
     }
     case 'editar':
-      byId.has(id) ? admin(id) : perdido();
+      byId.has(id) || cambiosCompartidos.has(id) ? admin(id) : perdido();
       break;
     default:
       perdido()
