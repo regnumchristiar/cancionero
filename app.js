@@ -123,7 +123,7 @@ function filtro(t) {
 }
 function repertorio() {
   app.innerHTML =
-      '<section class="hero"><canvas aria-hidden="true"></canvas><p class="eyebrow">Música para la misa</p><h1>Cancionero <i>litúrgico</i></h1><a class="btn" href="#armar">' +
+      '<section class="hero"><canvas aria-hidden="true"></canvas><p class="eyebrow">Música para la misa</p><h1>Cancionero <i>litúrgico</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
       icon('plus') +
       ' Armar un cancionerito</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
       filtro('') + '<h3>Momentos de la misa</h3>' + momentos.map(filtro).join('') +
