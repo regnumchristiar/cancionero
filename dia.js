@@ -22,7 +22,22 @@ function letrasAsamblea(libro) {
       '<p>Esta celebración no tiene cantos con letra para la asamblea.</p>';
 }
 
+const servicioDia = 'https://cancionero-regnum-christi-ar.haleleaf1024.chatgpt.site/dia';
+
+async function consultarDia() {
+  const respuesta = await fetch(servicioDia, {cache:'no-store', credentials:'omit', signal:AbortSignal.timeout(12000)});
+  if (!respuesta.ok) throw new Error('No se pudo consultar la publicación actual.');
+  const datos = await respuesta.json();
+  if (!Object.hasOwn(datos, 'libro')) throw new Error('Respuesta de publicación inválida.');
+  return datos.libro;
+}
+
 async function leerPublicacion(url) {
+  const vigente = await consultarDia();
+  return vigente || leerAnterior(url);
+}
+
+async function leerAnterior(url) {
   const respuesta = await fetch(url,{cache:'no-store'});
   if (!respuesta.ok) throw new Error('No se pudo cargar la publicación.');
   const libro = await respuesta.json();
@@ -70,34 +85,35 @@ function prepararDia(libro) {
       '</p><details><summary>Vista previa de las letras para la asamblea</summary><article class="sheet">'+
       letrasAsamblea(copia)+'</article></details><form class="formbox" id="publicar-dia">'+
       '<p>Este cancionerito reemplazará la publicación anterior. El enlace y el QR seguirán siendo los mismos.</p>'+
-      '<label class="field">Token de GitHub con permiso de escritura<input name="token" type="password" autocomplete="off" required></label>'+
       '<button class="primary">Publicar cancionerito</button><p role="status"></p></form>'+accesoAsamblea();
   const form = app.querySelector('#publicar-dia');
   form.onsubmit = async e => {
     e.preventDefault();
     const boton = form.querySelector('button'), estado = form.querySelector('[role=status]');
     boton.disabled = true;
-    const headers = {Authorization:'Bearer '+form.elements.token.value.trim(), Accept:'application/vnd.github+json'};
-    form.elements.token.value = '';
-    const url = 'https://api.github.com/repos/regnumchristiar/cancionero/contents/hoy/publicado.json';
     try {
       estado.textContent = 'Consultando la publicación actual…';
-      const actual = await fetch(url+'?ref=main',{headers,cache:'no-store'});
-      if (!actual.ok) throw new Error('Revisá el acceso de escritura y que la app esté instalada en el repositorio regnumchristiar/cancionero.');
-      const archivo = await actual.json();
-      const anterior = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(archivo.content), c => c.charCodeAt(0))));
+      const vigente = await consultarDia();
+      const anterior = vigente || await leerAnterior('hoy/publicado.json');
       if (!form.isConnected) return;
-      if (anterior && !confirm('¿Reemplazar «'+anterior.titulo+'» por «'+copia.titulo+'» en el enlace público?')) {
+      if (vigente?.version !== copia.version && anterior &&
+          !confirm('¿Reemplazar «'+anterior.titulo+'» por «'+copia.titulo+'» en el enlace público?')) {
         estado.textContent = 'Publicación cancelada.';
         return;
       }
-      const bytes = new TextEncoder().encode(JSON.stringify(copia));
-      const content = btoa(Array.from(bytes,b => String.fromCharCode(b)).join(''));
-      const respuesta = await fetch(url,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},
-        body:JSON.stringify({branch:'main',sha:archivo.sha,content,message:'Publicar cancionero del día'})});
-      if (!respuesta.ok) throw new Error(respuesta.status === 409 ? 'La publicación cambió mientras editabas. Volvé a intentar.' :
-          'GitHub rechazó la publicación. Revisá el permiso de escritura.');
-      estado.textContent = 'GitHub recibió el cancionerito. El enlace y el QR mostrarán esta versión cuando termine la actualización de Pages.';
+      estado.textContent = 'Publicando…';
+      const respuesta = await fetch(servicioDia, {
+        method:'PUT', credentials:'omit', signal:AbortSignal.timeout(15000),
+        headers:{Authorization:'Bearer '+claveAdministrativa,'Content-Type':'application/json'},
+        body:JSON.stringify({libro:copia, anterior:vigente?.version ?? null})
+      });
+      if (!respuesta.ok) {
+        const detalle = await respuesta.json().catch(() => ({}));
+        throw new Error(detalle.error || 'No se pudo confirmar la publicación. Volvé a intentar.');
+      }
+      const guardada = await respuesta.json();
+      if (guardada.version !== copia.version) throw new Error('No se pudo confirmar la versión publicada.');
+      estado.textContent = 'Publicado. La asamblea ya puede abrir el enlace o escanear el QR.';
     } catch(error) {estado.textContent = error.message}
     finally {boton.disabled = false}
   };
