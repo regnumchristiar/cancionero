@@ -19,6 +19,10 @@ function cantosParaAsamblea(libro) {
       .filter(c => c.texto);
 }
 
+function pdfAsamblea(libro) {
+  descargarPDF({...libro, cantos:cantosParaAsamblea(libro)}, 'solo letras');
+}
+
 function letrasAsamblea(libro) {
   const cantos = cantosParaAsamblea(libro);
   return cantos.map(c => '<section class="piece">' +
@@ -69,10 +73,13 @@ async function verPublicacion() {
     }
     const cantos = libro.cantos.map(c => ({...c,id:'dia/'+(libro.version || libro.fecha)+'/'+c.id}));
     panel.innerHTML = '<div class="eyebrow">'+esc(fecha(libro.fecha))+'</div><h2>'+esc(libro.titulo)+'</h2>'+
-        '<details><summary>Enlace y QR para la asamblea</summary>'+accesoAsamblea()+'</details>'+controles()+
+        '<details><summary>Enlace y QR para la asamblea</summary>'+accesoAsamblea()+'</details><div class="actions"><button class="btn" id="pdf-letras">Descargar PDF solo letras</button><button class="btn" id="pdf-acordes">Descargar PDF con acordes</button></div>'+controles()+
         '<article class="sheet">'+cantos.map(c => '<section class="piece">'+
         (c.seccion ? '<p class="eyebrow">'+esc(c.seccion)+'</p>' : '')+'<h2>'+esc(c.titulo)+'</h2>'+
         fichaMusical(c)+'</section>').join('')+'</article>';
+    panel.querySelector('#pdf-letras').onclick = () => pdfAsamblea(libro);
+    panel.querySelector('#pdf-acordes').onclick = () => descargarPDF({...libro,
+      cantos:cantos.map(c => ({...c, texto:textoEnTono(c.texto, tonos[c.id] || 0)}))}, 'con acordes');
     lectura();
     activarTonos(cantos);
   } catch {

@@ -9,3 +9,9 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 .cita-banner{max-width:56ch;margin:0 0 22px;color:#fff4e5;font:italic clamp(15px,1.6vw,19px)/1.45 Georgia,serif;text-wrap:pretty}
 .cita-banner cite{font:500 .8em/1.4 "Avenir Next",Arial,sans-serif;white-space:nowrap;color:#f0d8b4}
 @media(max-width:730px){.marca-pilar{gap:10px}.marca-pilar span{font-size:18px;padding-left:10px}.top:has(>.marca-pilar:only-child){padding-bottom:14px}}
+
+.fila-canto{display:flex;align-items:center;border-bottom:1px solid var(--linea)}
+.fila-canto .song{flex:1;min-width:0;border-bottom:0}
+.estrella{display:inline-grid;place-items:center;min-width:44px;min-height:44px;background:transparent;color:var(--vino);border:0;border-radius:50%;cursor:pointer}
+.estrella:hover,.estrella:focus-visible{background:var(--suave)}
+.estrella[aria-pressed=true] .icon{fill:currentColor}

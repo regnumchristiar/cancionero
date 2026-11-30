@@ -128,9 +128,9 @@
           if (y > pie + 11) y -= 9;
           continue;
         }
-        const cifrado = esAcorde(linea);
+        const cifrado = lineaDeAcordes(linea) !== null;
         const par = [linea];
-        if (cifrado && lineas[i + 1]?.trim() && !esAcorde(lineas[i + 1])) par.push(lineas[++i]);
+        if (cifrado && lineas[i + 1]?.trim() && lineaDeAcordes(lineas[i + 1]) === null) par.push(lineas[++i]);
         let columna = 0;
         for (const bloque of fragmentar(par, Math.floor(util / (10.8 * 0.6)))) {
           if (y < pie + 14 * (bloque.length - 1)) {
@@ -192,12 +192,12 @@
     return new Blob([archivo], { type: "application/pdf" });
   }
 
-  window.descargarPDF = function (misa) {
+  window.descargarPDF = function (misa, variante) {
     const blob = generarPDF(misa);
     const enlace = document.createElement("a");
     const url = URL.createObjectURL(blob);
     enlace.href = url;
-    enlace.download = [misa.titulo || "Cancionerito", misa.fecha].filter(Boolean).join(" - ")
+    enlace.download = [misa.titulo || "Cancionerito", misa.fecha, variante].filter(Boolean).join(" - ")
       .replace(/[/:*?"<>|\\]/g, "-").slice(0, 160) + ".pdf";
     document.body.append(enlace);
     enlace.click();

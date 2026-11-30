@@ -48,7 +48,8 @@ async function guardarCompartida(cancion, revision, clave) {
     const actual = cambiosCompartidos.get(cancion.id)?.cancion;
     // Una respuesta perdida después de guardar permite reintentar sin duplicar la operación.
     if (actual && actual.eliminada === cancion.eliminada && actual.titulo === cancion.titulo &&
-        actual.texto === cancion.texto && JSON.stringify(actual.etiquetas) === JSON.stringify(cancion.etiquetas)) return;
+        actual.texto === cancion.texto && ['autor','spotify','youtube'].every(k => (actual[k] || '') === (cancion[k] || '')) &&
+         JSON.stringify(actual.etiquetas) === JSON.stringify(cancion.etiquetas)) return;
     throw new Error('Otra persona modificó esta canción. Tus cambios siguen en el formulario. Revisá la versión actual antes de guardar.');
   }
   if (respuesta.status === 401 || respuesta.status === 403)

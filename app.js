@@ -1,7 +1,7 @@
 'use strict';
 const momentos =
     ['Entrada', 'Salmos', 'Varios de misa', 'Ofrenda', 'Comunión', 'Meditación', 'Salida', 'Especiales'];
-const temas = ['Adviento y Navidad', 'Cuaresma', 'Espíritu Santo', 'María'];
+const temas = ['Adviento y Navidad', 'Cuaresma y Pascua', 'Espíritu Santo', 'María'];
 const etiquetas = [...momentos, ...temas];
 const esc = s => String(s ?? '').replace(
     /[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
@@ -25,6 +25,8 @@ function save(k, v) {
 }
 let locales = read('locales', []), libros = read('misas', []),
     prefs = read('lectura', {size: 16, doble: false, vel: 32});
+const favoritas = new Set(read('favoritas', []));
+const etiquetaActual = t => t === 'Cuaresma' ? 'Cuaresma y Pascua' : t;
 let observador;
 let songs, byId, filter = '', query = '', limite = 60, scrollFrame = 0, timer;
 const ordenTitulo = titulo => titulo.replace(/^[^\p{L}\p{N}]+/u, '');
@@ -34,6 +36,7 @@ function cargar() {
       ...compartidas].map(s => [s.id, s]));
   for (const [id, cancion] of byId) {
     if (cancion.eliminada) byId.delete(id);
+    else byId.set(id, {...cancion, etiquetas:[...new Set(cancion.etiquetas.map(etiquetaActual))]});
   }
   songs = [...byId.values()].sort(
       (a, b) => ordenTitulo(a.titulo).localeCompare(ordenTitulo(b.titulo), 'es', {sensitivity: 'base'}))
@@ -114,29 +117,42 @@ function score() {
     }
   }
 }
+const prefijoFavoritas = 'favoritas/';
+function coincideFiltro(s, valor) {
+  const personal = valor.startsWith(prefijoFavoritas);
+  const etiqueta = personal ? valor.slice(prefijoFavoritas.length) : valor;
+  return (!personal || favoritas.has(s.id)) && (!etiqueta || s.etiquetas.includes(etiqueta));
+}
+function nombreFiltro(valor) {
+  if (valor.startsWith(prefijoFavoritas)) return valor.slice(prefijoFavoritas.length) || 'Todas las favoritas';
+  return valor || 'Todas las canciones';
+}
 function filtro(t) {
-  let n = t ? songs.filter(s => s.etiquetas.includes(t)).length : songs.length;
+  const n = songs.filter(s => coincideFiltro(s,t)).length;
   return '<button class="filter ' + (t === filter ? 'active' : '') + '" data-filter="' + esc(t) +
       '" aria-pressed="' + (t === filter) + '">' +
-      icon(symbols[momentos.indexOf(t)] || (t ? 'leaf' : 'music')) + esc(t || 'Todas las canciones') +
-      '<small>' + n + '</small></button>'
+      icon(t.startsWith(prefijoFavoritas) ? 'star' : symbols[momentos.indexOf(t)] || (t ? 'leaf' : 'music')) +
+      esc(nombreFiltro(t)) + '<small>' + n + '</small></button>';
+}
+function opcionFiltro(t) {
+  return '<option value="' + esc(t) + '" ' + (filter === t ? 'selected' : '') + '>' + esc(nombreFiltro(t)) + '</option>';
 }
 function repertorio() {
+  const personales = ['', ...etiquetas.filter(t => songs.some(s => favoritas.has(s.id) && s.etiquetas.includes(t)))]
+      .map(t => prefijoFavoritas + t);
+  if (filter.startsWith(prefijoFavoritas) && !personales.includes(filter)) filter = prefijoFavoritas;
   app.innerHTML =
       '<section class="hero"><canvas aria-hidden="true"></canvas><p class="eyebrow">Música para la misa</p><h1>Cancionero <i>litúrgico</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
       icon('plus') +
       ' Armar un cancionerito</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
       filtro('') + '<h3>Momentos de la misa</h3>' + momentos.map(filtro).join('') +
-      '<h3>Tiempos y devociones</h3>' + temas.map(filtro).join('') +
-      '</aside><section><div class="heading"><h2>' + esc(filter || 'Todas las canciones') +
+      '<h3>Tiempos y devociones</h3>' + temas.map(filtro).join('') + '<h3>Favoritas</h3>' + personales.map(filtro).join('') +
+      '</aside><section><div class="heading"><h2>' + esc((filter.startsWith(prefijoFavoritas) && filter !== prefijoFavoritas ? 'Favoritas · ' : '') + nombreFiltro(filter)) +
       '</h2><span id="count" class="count"></span></div><label class="search">' + icon('search') +
       '<input id="buscar" type="search" aria-label="Buscar canción" placeholder="Buscar por título o letra" value="' +
       esc(query) + '"></label><select class="mobile-filter" aria-label="Filtrar por etiqueta">' +
-      ['', ...etiquetas]
-          .map(
-              t => '<option value="' + esc(t) + '" ' + (filter === t ? 'selected' : '') + '>' +
-                  esc(t || 'Todas las canciones') + '</option>')
-          .join('') +
+      '<optgroup label="Repertorio">' + ['', ...etiquetas].map(opcionFiltro).join('') +
+      '</optgroup><optgroup label="Favoritas">' + personales.map(opcionFiltro).join('') + '</optgroup>' +
       '</select><div id="lista"></div></section></div>';
   score();
   lista();
@@ -156,7 +172,7 @@ function setFilter(t) {
 function lista() {
   const q = normal(query.trim()),
         found = songs.filter(
-            s => (!filter || s.etiquetas.includes(filter)) &&
+            s => coincideFiltro(s,filter) &&
                 (!q || normal(s.titulo + ' ' + s.texto).includes(q)));
   document.querySelector('#count').textContent =
       found.length + ' ' + (found.length === 1 ? 'canción' : 'canciones');
@@ -164,13 +180,13 @@ function lista() {
   document.querySelector('#lista').innerHTML =
       found.slice(0, limite)
           .map(s => {
-            let k = ordenTitulo(s.titulo).charAt(0).toLocaleUpperCase('es'),
+            let k = ordenTitulo(s.titulo).normalize('NFC').charAt(0).toLocaleUpperCase('es').replace(/[ÁÉÍÓÚÜ]/g, v => normal(v).toUpperCase()),
                 divider = k === letter ? '' : '<div class="group-label">' + esc(k) + '</div>';
             letter = k;
-            return divider + '<a class="song" href="#canto/' + encodeURIComponent(s.id) +
+            return divider + '<div class="fila-canto"><a class="song" href="#canto/' + encodeURIComponent(s.id) +
                 '"><span class="music">' + icon('music') + '</span><div><div class="song-title">' +
                 esc(s.titulo) + '</div><div class="tags">' + s.etiquetas.map(tag).join('') +
-                '</div></div><span class="end">' + icon('next') + '</span></a>'
+                '</div></div><span class="end">' + icon('next') + '</span></a>' + estrella(s) + '</div>'
           })
           .join('') ||
       (songs.length ? '<p class="empty">No encontramos canciones con esa búsqueda.</p>' :
@@ -325,13 +341,37 @@ function lectura() {
     scrollFrame = requestAnimationFrame(move)
   }
 }
+function estrella(s) {
+  const activa = favoritas.has(s.id);
+  const label = (activa ? 'Quitar de favoritas' : 'Agregar a favoritas') + ' · ' + s.titulo;
+  return '<button class="estrella" data-favorita="' + esc(s.id) + '" aria-pressed="' + activa +
+      '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon('star') + '</button>';
+}
+app.addEventListener('click', e => {
+  const boton = e.target.closest('[data-favorita]');
+  if (!boton) return;
+  const id = boton.dataset.favorita;
+  const nuevas = new Set(read('favoritas', [...favoritas]));
+  if (nuevas.has(id)) nuevas.delete(id); else nuevas.add(id);
+  if (!save('favoritas', [...nuevas])) return;
+  favoritas.clear();
+  nuevas.forEach(id => favoritas.add(id));
+  if (app.querySelector('#lista')) repertorio();
+  else boton.outerHTML = estrella(byId.get(id));
+  [...app.querySelectorAll('[data-favorita]')].find(b => b.dataset.favorita === id)?.focus({preventScroll:true});
+});
+function enlaceMusical(valor, nombre) {
+  if (!valor || !/^https?:\/\//i.test(valor)) return '';
+  return '<a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(valor) + '">' + nombre + '</a>';
+}
 function canto(id) {
   let s = byId.get(id);
   if (!s) return perdido();
   app.innerHTML = back('repertorio', 'Repertorio') + '<div class="tags">' +
-      s.etiquetas.map(tag).join('') + '</div><h1>' + esc(s.titulo) + '</h1>' + controles() +
-      '<article class="sheet">' + fichaMusical(s) + '</article><p class="muted">Fuente · ' +
-      esc(s.fuente || 'Administración del cancionero') + '</p><a class="btn" href="#editar/' +
+      s.etiquetas.map(tag).join('') + '</div><h1>' + esc(s.titulo) + '</h1>' +
+      (s.autor ? '<p class="muted">Autor/a · ' + esc(s.autor) + '</p>' : '') +
+      '<div class="actions">' + estrella(s) + enlaceMusical(s.spotify,'Spotify') + enlaceMusical(s.youtube,'YouTube') +
+      '</div>' + controles() + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
       encodeURIComponent(id) + '">Editar canción</a>';
   lectura();
   activarTonos([s]);
@@ -614,16 +654,20 @@ function admin(id, pendiente = null) {
       '</select></label><form id="editor" class="formbox"><h2>' +
       (pendiente ? 'Revisar edición pendiente' : id ? 'Editar canción' : 'Nueva canción') +
       '</h2><label class="field">Título<input name="titulo" required maxlength="180" value="' +
-      esc(s.titulo) + '"></label><fieldset><legend>Etiquetas</legend><div class="checks">' +
+      esc(s.titulo) + '"></label>' +
+      [['autor','Autor/a'],['spotify','Enlace de Spotify'],['youtube','Enlace de YouTube']].map(([campo, label]) =>
+          '<label class="field">' + label + '<input name="' + campo + '" ' +
+          (campo === 'autor' ? 'maxlength="180"' : 'type="url" pattern="https?://.+" maxlength="2048" placeholder="https://…"') +
+          ' value="' + esc(s[campo]) + '"></label>').join('') + '<fieldset><legend>Etiquetas</legend><div class="checks">' +
       etiquetas
           .map(
               t => '<label><input type="checkbox" name="etiqueta" value="' + esc(t) + '" ' +
-                  (s.etiquetas.includes(t) ? 'checked' : '') + '> ' + esc(t) + '</label>')
+                  (s.etiquetas.map(etiquetaActual).includes(t) ? 'checked' : '') + '> ' + esc(t) + '</label>')
           .join('') +
       '</div></fieldset><label class="field">Letra y acordes<span class="muted">Escribí los acordes en la línea superior. Usá espacios para ubicarlos sobre la sílaba y una línea vacía entre estrofas. Escribí las indicaciones para guitarra entre corchetes, por ejemplo [Capo x2].</span><textarea name="texto" required spellcheck="false" wrap="off" placeholder="Do             Sol&#10;Cantemos al Señor">' +
       esc(s.texto) +
       '</textarea></label><div class="actions">' +
-      (pendiente?.eliminada ? '' : '<button class="primary">Guardar para todos</button>') +
+      (pendiente?.eliminada ? '' : '<button class="primary">Guardar</button>') +
       '<button type="button" class="btn" id="vista">Vista previa</button>' +
       (id ? '<button type="button" class="tool" id="eliminar">Eliminar canción</button>' : '') +
       '</div><p role="status" id="estado-editor"></p><div id="ensayo"></div></form>' + pendientesAnteriores();
@@ -687,7 +731,7 @@ function admin(id, pendiente = null) {
     const f = new FormData(ed), et = f.getAll('etiqueta'), titulo = f.get('titulo').trim();
     const texto = f.get('texto').replace(/\r/g, '').trimEnd();
     if (!titulo || !texto.trim() || !et.length) return aviso('Completá título, letra y al menos una etiqueta.');
-    publicarCambio({id:idEdicion, titulo, etiquetas:et, texto, fuente:'Edición de la comunidad'});
+    publicarCambio({id:idEdicion, titulo, etiquetas:et, texto, autor:f.get('autor').trim(), spotify:f.get('spotify').trim(), youtube:f.get('youtube').trim()});
   };
 }
 function perdido() {
