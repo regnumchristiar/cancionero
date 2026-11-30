@@ -19,5 +19,7 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 .titulo-canto{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 .titulo-canto h1{margin:0;min-width:0;overflow-wrap:anywhere}
 .titulo-canto .estrella{flex:none}
-.autor-canto{margin:14px 0 0}
+.autor-canto{margin:10px 0 0}
 .actions #vel{font-size:13px}
+.acciones-titulo{display:flex;align-items:center;flex:none}
+#reproductor iframe{border:0;max-width:100%}

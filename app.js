@@ -1,7 +1,7 @@
 'use strict';
 const momentos =
     ['Entrada', 'Salmos', 'Varios de misa', 'Ofrenda', 'Comunión', 'Meditación', 'Salida', 'Especiales'];
-const temas = ['Adviento y Navidad', 'Cuaresma y Pascua', 'Espíritu Santo', 'María'];
+const temas = ['Adviento y Navidad', 'Cuaresma y Pascua', 'Espíritu Santo', 'María', 'Adoración', 'Reconciliación'];
 const etiquetas = [...momentos, ...temas];
 const esc = s => String(s ?? '').replace(
     /[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'}[c]));
@@ -142,7 +142,7 @@ function repertorio() {
       .map(t => prefijoFavoritas + t);
   if (filter.startsWith(prefijoFavoritas) && !personales.includes(filter)) filter = prefijoFavoritas;
   app.innerHTML =
-      '<section class="hero"><canvas aria-hidden="true"></canvas><p class="eyebrow">Música para la misa</p><h1>Cancionero <i>litúrgico</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
+      '<section class="hero"><canvas aria-hidden="true"></canvas><h1>Cancionero <i>litúrgico</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
       icon('plus') +
       ' Armar un cancionerito</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
       filtro('') + '<h3>Momentos de la misa</h3>' + momentos.map(filtro).join('') +
@@ -365,16 +365,81 @@ function enlaceMusical(valor, nombre) {
   if (!valor || !/^https?:\/\//i.test(valor)) return '';
   return '<a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(valor) + '">' + nombre + '</a>';
 }
+let apiSpotify, reproductorSpotify;
+function pistaSpotify(valor) {
+  try {
+    const url = new URL(valor);
+    if (['spoti.fi','spotify.link','spotify.app.link'].includes(url.hostname)) return url.href;
+    if (url.hostname !== 'open.spotify.com') return null;
+    const pista = url.pathname.match(/^\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|artist|album|playlist|episode)\/([a-zA-Z0-9]{22})\/?$/i);
+    return pista && 'spotify:' + pista[1] + ':' + pista[2];
+  } catch { return null; }
+}
+function cargarSpotify() {
+  if (!apiSpotify) apiSpotify = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    const fallo = () => {
+      clearTimeout(plazo);
+      script.remove();
+      apiSpotify = null;
+      reject(new Error('Spotify no respondió.'));
+    };
+    const plazo = setTimeout(fallo, 15000);
+    window.onSpotifyIframeApiReady = api => { clearTimeout(plazo); resolve(api); };
+    script.onerror = fallo;
+    script.src = 'https://open.spotify.com/embed/iframe-api/v1';
+    document.head.append(script);
+  });
+  return apiSpotify;
+}
+function activarSpotify(uri) {
+  const boton = app.querySelector('#escuchar'), panel = app.querySelector('#reproductor');
+  boton.onclick = async () => {
+    if (reproductorSpotify) return reproductorSpotify.togglePlay();
+    boton.disabled = true;
+    panel.hidden = false;
+    panel.textContent = 'Cargando Spotify…';
+    try {
+      let pista = uri;
+      if (!uri.startsWith('spotify:')) {
+        const r = await fetch(SERVICIO_REPERTORIO + '/spotify?url=' + encodeURIComponent(uri), {signal:AbortSignal.timeout(15000)});
+        if (!r.ok) throw new Error('Enlace no disponible');
+        pista = pistaSpotify((await r.json()).url);
+        if (!pista?.startsWith('spotify:')) throw new Error('Contenido no disponible');
+      }
+      const api = await cargarSpotify();
+      if (!panel.isConnected) return;
+      const elemento = document.createElement('div');
+      panel.replaceChildren(elemento);
+      api.createController(elemento, {uri:pista, width:'100%', height:152}, control => {
+        if (!panel.isConnected) { control.destroy(); return; }
+        reproductorSpotify = control;
+        boton.disabled = false;
+        control.addListener('ready', () => { if (panel.isConnected) control.play(); });
+        control.addListener('playback_update', ({data}) => {
+          boton.textContent = data.isPaused ? '▶' : 'Ⅱ';
+          boton.title = data.isPaused ? 'Reproducir en Spotify' : 'Pausar Spotify';
+          boton.setAttribute('aria-label', boton.title);
+        });
+      });
+    } catch {
+      boton.disabled = false;
+      panel.textContent = 'No se pudo cargar el reproductor. Podés reintentar o abrir el enlace de Spotify.';
+    }
+  };
+}
 function canto(id) {
   let s = byId.get(id);
   if (!s) return perdido();
+  const pista = pistaSpotify(s.spotify);
   app.innerHTML = back('repertorio', 'Repertorio') + '<div class="tags">' +
       s.etiquetas.map(tag).join('') + '</div><div class="titulo-canto"><h1>' + esc(s.titulo) + '</h1>' +
-      estrella(s) + '</div>' + (s.autor ? '<p class="muted autor-canto">Autor/a · ' + esc(s.autor) + '</p>' : '') +
-      controles(s) + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
+      '<div class="acciones-titulo">' + estrella(s) + (pista ? '<button id="escuchar" class="estrella" aria-label="Reproducir en Spotify" title="Reproducir en Spotify">▶</button>' : '') + '</div></div>' + (s.autor ? '<p class="muted autor-canto">Autor/a · ' + esc(s.autor) + '</p>' : '') +
+      controles(s) + (pista ? '<div id="reproductor" hidden></div>' : '') + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
       encodeURIComponent(id) + '">Editar canción</a>';
   lectura();
   activarTonos([s]);
+  if (pista) activarSpotify(pista);
 }
 function hoy() {
   const d = new Date();
@@ -430,9 +495,9 @@ function armar(id) {
   let tipo = b.tipo === 'otro' ? 'otro' : 'misa';
   const listas = {};
   app.innerHTML = back('misas', 'Mis cancioneritos') + '<h1>' + (previo ? 'Editar' : 'Armar') +
-      ' un cancionerito</h1><form class="formbox" id="builder"><label class="field">Tipo de cancionerito<select name="tipo"><option value="misa">Misa</option><option value="otro">Otro (por ejemplo, Adoración)</option></select></label><label class="field">Celebración<input name="titulo" placeholder="Misa de la comunidad" maxlength="140" value="' +
+      ' un cancionerito</h1><form class="formbox" id="builder"><label class="field">Tipo de cancionerito<select name="tipo"><option value="misa">Misa</option><option value="otro">Otro (por ejemplo, Adoración)</option></select></label><label class="field">Título<input name="titulo" placeholder="Misa de la comunidad" maxlength="140" value="' +
       esc(b.titulo) +
-      '"></label><label class="field">Fecha de la celebración<input name="fecha" type="date" required value="' +
+      '"></label><label class="field">Fecha<input name="fecha" type="date" required value="' +
       esc(b.fecha) +
       '"></label><h2 id="encabezado-cantos">Cantos de la misa</h2><div id="slots"></div><div class="actions"><select id="sec" aria-label="Momento para agregar">' +
       secciones.map(s => '<option>' + s + '</option>').join('') +
@@ -739,6 +804,8 @@ function perdido() {
       '<h1>No se encontró esta página</h1><p>Los cancioneritos guardados están disponibles en el navegador donde los armaste.</p>'
 }
 function route() {
+  reproductorSpotify?.destroy();
+  reproductorSpotify = null;
   observador?.disconnect();
   stop();
   let [p = '', raw = ''] = location.hash.slice(1).split('/'), id;
