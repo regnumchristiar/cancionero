@@ -23,3 +23,5 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 .actions #vel{font-size:13px}
 .acciones-titulo{display:flex;align-items:center;flex:none}
 #reproductor iframe{border:0;max-width:100%}
+
+#instalar-app[hidden]{display:none}

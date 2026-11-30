@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Cancionero de Regnum Christi Pilar",
+  "short_name": "Cancionero Pilar",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f6f0",
+  "theme_color": "#692b3c",
+  "icons": [
+    {"src":"escudo-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"escudo-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"escudo-adaptable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
