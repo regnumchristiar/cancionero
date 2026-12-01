@@ -39,7 +39,10 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 #historial details{padding:8px 0}#historial pre{white-space:pre-wrap;overflow-wrap:anywhere}
 
 #abecedario{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 18px}
-#abecedario button{font:inherit;font-size:.86rem;font-weight:600;min-width:30px;min-height:32px;border:1px solid var(--linea);border-radius:6px;background:transparent;color:var(--vino);cursor:pointer}
-#abecedario button:enabled:hover,#abecedario button:focus-visible{background:var(--vino);color:white}
-#abecedario button:disabled{opacity:.4;cursor:default}
-.group-label{scroll-margin-top:5rem}
+#abecedario button{font:inherit;font-size:.86rem;font-weight:600;min-width:28px;min-height:30px;padding:1px 5px;border:1px solid var(--linea);border-radius:6px;background:transparent;color:var(--vino);cursor:pointer}
+#abecedario button:hover,#abecedario button:focus-visible{background:var(--vino);color:white}
+#abecedario[hidden]{display:none}
+.group-label{display:flex;align-items:center;justify-content:space-between;font-size:calc(11px + 1pt);scroll-margin-top:5rem}
+.volver-buscador{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--vino);cursor:pointer}
+.volver-buscador .icon{width:19px;height:19px}
+.volver-buscador:hover,.volver-buscador:focus-visible{background:var(--suave)}

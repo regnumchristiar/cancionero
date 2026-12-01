@@ -52,6 +52,7 @@ const paths = {
   search: 'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
   plus: 'M12 5v14 M5 12h14',
   next: 'm9 5 7 7-7 7',
+  subir: 'm6 11 6-6 6 6 M6 18l6-6 6 6',
   book: 'M3 4q6-2 9 2 3-4 9-2v15q-6-2-9 1-4-3-9-1z M12 6v14',
   cross: 'M10 2h4v6h6v4h-6v10h-4V12H4V8h6z',
   sun:
@@ -152,7 +153,7 @@ function repertorio() {
       .map(t => prefijoFavoritas + t);
   if (filter.startsWith(prefijoFavoritas) && !personales.includes(filter)) filter = prefijoFavoritas;
   app.innerHTML =
-      '<section class="hero"><canvas aria-hidden="true"></canvas><h1>Cancionero <i>litúrgico</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
+      '<section class="hero"><canvas aria-hidden="true"></canvas><h1>Cancionero <i>RC Pilar</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
       icon('plus') +
       ' Armar un cancionero</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
       filtro('') + '<h3>Momentos de la misa</h3>' + momentos.map(filtro).join('') +
@@ -198,9 +199,10 @@ function lista() {
   found.forEach((s,i) => { if (!indices.has(inicial(s))) indices.set(inicial(s), i); });
   const alfabeto = app.querySelector('#abecedario');
   const letras = new Set([...indices.keys()].filter(k => !/^[A-ZÑ]$/.test(k)));
-  for (const k of 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ') letras.add(k);
-  alfabeto.innerHTML = [...letras].map(k => '<button type="button" aria-label="Ir a '+esc(k)+'" ' +
-      (indices.has(k) ? '' : 'disabled')+'>'+esc(k)+'</button>').join('');
+  for (const k of 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ') if (indices.has(k)) letras.add(k);
+  alfabeto.hidden = !letras.size;
+  alfabeto.innerHTML = [...letras].map(k => '<button type="button" aria-label="Ir a '+esc(k)+'">' +
+      esc(k)+'</button>').join('');
   alfabeto.onclick = e => {
     const k = e.target.closest('button')?.textContent;
     if (!indices.has(k)) return;
@@ -210,11 +212,14 @@ function lista() {
     grupo.scrollIntoView({block:'start'});
   };
   let letter = '';
-  document.querySelector('#lista').innerHTML =
+  const listado = app.querySelector('#lista');
+  const volver = '<button type="button" class="volver-buscador" aria-label="Volver al buscador" title="Volver al buscador">' +
+      icon('subir') + '</button>';
+  listado.innerHTML =
       found.slice(0, limite)
           .map(s => {
             let k = inicial(s),
-                divider = k === letter ? '' : '<div class="group-label" tabindex="-1" id="inicial-'+esc(k)+'">' + esc(k) + '</div>';
+                divider = k === letter ? '' : '<div class="group-label" tabindex="-1" id="inicial-'+esc(k)+'">' + esc(k) + volver + '</div>';
             letter = k;
             return divider + '<div class="fila-canto"><a class="song" href="#canto/' + encodeURIComponent(s.id) +
                 '"><span class="music">' + icon('music') + '</span><div><div class="song-title">' +
@@ -226,6 +231,12 @@ function lista() {
           .join('') ||
       (songs.length ? '<p class="empty">No encontramos canciones con esa búsqueda.</p>' :
                       '<p>No se pudo cargar el catálogo.</p>');
+  listado.onclick = e => {
+    if (!e.target.closest('.volver-buscador')) return;
+    const buscador = app.querySelector('#buscar');
+    buscador.focus({preventScroll:true});
+    buscador.scrollIntoView({block:'center'});
+  };
   if (found.length > limite) {
     let b = document.createElement('button');
     b.className = 'btn more';
@@ -969,7 +980,8 @@ function route() {
     default:
       perdido()
   }
-  document.title = (app.querySelector('h1')?.textContent || 'Cancionero') + ' · Regnum Christi'
+  const titulo = app.querySelector('h1')?.textContent;
+  document.title = titulo && titulo !== 'Cancionero RC Pilar' ? titulo + ' · Cancionero RC Pilar' : 'Cancionero RC Pilar';
 }
 window.addEventListener('pagehide', stop);
 async function iniciar() {
