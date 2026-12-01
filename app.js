@@ -146,7 +146,7 @@ function repertorio() {
   app.innerHTML =
       '<section class="hero"><canvas aria-hidden="true"></canvas><h1>Cancionero <i>litúrgico</i></h1><blockquote class="cita-banner">“Alcen la voz y canten con gozo por la grandeza del Señor” <cite>Is 24:14</cite></blockquote><a class="btn" href="#armar">' +
       icon('plus') +
-      ' Armar un cancionerito</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
+      ' Armar un cancionero</a></section><div class="layout"><aside class="side"><h3>Repertorio</h3>' +
       filtro('') + '<h3>Momentos de la misa</h3>' + momentos.map(filtro).join('') +
       '<h3>Tiempos y devociones</h3>' + temas.map(filtro).join('') + '<h3>Favoritas</h3>' + personales.map(filtro).join('') +
       '</aside><section><div class="heading"><h2>' + esc((filter.startsWith(prefijoFavoritas) && filter !== prefijoFavoritas ? 'Favoritas · ' : '') + nombreFiltro(filter)) +
@@ -495,16 +495,16 @@ function uid() {
       Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
 }
 function misas() {
-  app.innerHTML = '<div class="mast"><h1>Mis cancioneritos</h1><a class="primary" href="#armar">' +
+  app.innerHTML = '<div class="mast"><h1>Mis cancioneros</h1><a class="primary" href="#armar">' +
       icon('plus') + ' Armar uno</a></div>' +
-      '<p class="muted">Tus cancioneritos se guardan solo en este navegador de este dispositivo.</p>' +
+      '<p class="muted">Tus cancioneros se guardan solo en este navegador de este dispositivo.</p>' +
       (libros.length ? libros
                            .map(
                                b => '<a class="book" href="#misa/' + encodeURIComponent(b.id) +
                                    '"><span class="muted">' + esc(fecha(b.fecha)) + '</span><strong>' +
                                    esc(b.titulo) + '</strong>' + b.cantos.length + ' cantos</a>')
                            .join('') :
-                       '<p>Todavía no guardaste un cancionerito en este dispositivo.</p>')
+                       '<p>Todavía no guardaste un cancionero en este dispositivo.</p>')
 }
 function selector(s, id, guardada) {
   let pref = s ? songs.filter(
@@ -533,14 +533,14 @@ function armar(id, duplicar = false) {
   }
   let tipo = b.tipo === 'otro' ? 'otro' : 'misa';
   const listas = {};
-  app.innerHTML = back('misas', 'Mis cancioneritos') + '<h1>' + (duplicar ? 'Duplicar' : previo ? 'Editar' : 'Armar') +
-      ' un cancionerito</h1><form class="formbox" id="builder"><label class="field">Tipo de cancionerito<select name="tipo"><option value="misa">Misa</option><option value="otro">Otro (por ejemplo, Adoración)</option></select></label><label class="field">Título<input name="titulo" placeholder="Misa de la comunidad" maxlength="140" value="' +
+  app.innerHTML = back('misas', 'Mis cancioneros') + '<h1>' + (duplicar ? 'Duplicar' : previo ? 'Editar' : 'Armar') +
+      ' un cancionero</h1><form class="formbox" id="builder"><label class="field">Tipo de cancionero<select name="tipo"><option value="misa">Misa</option><option value="otro">Otro (por ejemplo, Adoración)</option></select></label><label class="field">Título<input name="titulo" placeholder="Misa de la comunidad" maxlength="140" value="' +
       esc(b.titulo) +
       '"></label><label class="field">Fecha<input name="fecha" type="date" required value="' +
       esc(b.fecha) +
       '"></label><h2 id="encabezado-cantos">Cantos de la misa</h2><div id="slots"></div><div class="actions"><select id="sec" aria-label="Momento para agregar">' +
       secciones.map(s => '<option>' + s + '</option>').join('') +
-      '</select><button type="button" class="btn" id="add">+ Agregar momento</button></div><button class="primary">Guardar cancionerito</button></form>';
+      '</select><button type="button" class="btn" id="add">+ Agregar momento</button></div><button class="primary">Guardar cancionero</button></form>';
   let form = document.querySelector('#builder'), slots = form.querySelector('#slots');
   const guardadas = new Map(b.cantos.filter(c => c.texto).map(c => [c.id, c]));
   function values() {
@@ -686,7 +686,7 @@ function quitarLibroLocal(id) {
 function misa(id) {
   let b = libros.find(v => v.id === id);
   if (!b) return perdido();
-  app.innerHTML = back('misas', 'Mis cancioneritos') + '<div class="eyebrow">' + esc(fecha(b.fecha)) +
+  app.innerHTML = back('misas', 'Mis cancioneros') + '<div class="eyebrow">' + esc(fecha(b.fecha)) +
       '</div><h1>' + esc(b.titulo) +
       '</h1><div class="actions"><a class="primary" href="#vivo/'+encodeURIComponent(id)+'">En vivo</a>' +
       '<a class="btn" href="#duplicar/'+encodeURIComponent(id)+'">Usar como base</a><a class="btn" href="#compartir/'+encodeURIComponent(id)+'">Compartir borrador</a><button class="btn" id="pdf">↓ Descargar PDF</button><a class="btn" href="#armar/' +
@@ -704,7 +704,7 @@ function misa(id) {
     if (!confirm('¿Eliminar «'+b.titulo+'» de este dispositivo? Si está publicado, podés retirarlo desde Administración.')) return;
     if (quitarLibroLocal(id)) {
       location.hash = 'misas';
-      aviso('Cancionerito eliminado de este dispositivo.');
+      aviso('Cancionero eliminado de este dispositivo.');
     }
   };
   document.querySelector('#pdf').onclick = () => {
@@ -849,7 +849,7 @@ function admin(id, pendiente = null) {
   }
   if (id) iniciarHistorial(id, ed, publicarCambio);
   if (id) ed.querySelector('#eliminar').onclick = () => {
-    if (confirm('¿Eliminar «' + s.titulo + '» del repertorio para todos? Los cancioneritos guardados conservarán la canción.'))
+    if (confirm('¿Eliminar «' + s.titulo + '» del repertorio para todos? Los cancioneros guardados conservarán la canción.'))
       publicarCambio({id, titulo:s.titulo, eliminada:true});
   };
   ed.onsubmit = e => {
@@ -863,7 +863,7 @@ function admin(id, pendiente = null) {
 }
 function perdido() {
   app.innerHTML = back('repertorio', 'Repertorio') +
-      '<h1>No se encontró esta página</h1><p>Los cancioneritos guardados están disponibles en el navegador donde los armaste.</p>'
+      '<h1>No se encontró esta página</h1><p>Los cancioneros guardados están disponibles en el navegador donde los armaste.</p>'
 }
 function route() {
   salirDeVivo();
