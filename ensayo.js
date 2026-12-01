@@ -5,7 +5,7 @@ function guardarTonoLibro(libro, canto, pasos) {
   const actual = guardados.find(b => b.id === libro.id);
   const i = libro.cantos.indexOf(canto);
   if (!actual || actual.cantos[i]?.id !== canto.id || actual.cantos[i].texto !== canto.texto) {
-    aviso('La selección cambió. Volvé a abrir el cancionerito.');
+    aviso('La selección cambió. Volvé a abrir el cancionero.');
     return false;
   }
   actual.cantos[i].pasos = pasos;
@@ -63,7 +63,7 @@ function enVivo(libro, volver, guardarTono) {
 }
 function compartirEnsayo(libro) {
   const copia = instantanea(libro);
-  app.innerHTML = back('misa/'+encodeURIComponent(libro.id),'Volver al cancionerito')+
+  app.innerHTML = back('misa/'+encodeURIComponent(libro.id),'Volver al cancionero')+
       '<h1>Compartir borrador</h1><p>'+esc(libro.titulo)+' · '+esc(fecha(libro.fecha))+'</p>'+
       '<p>Quienes tengan el enlace podrán ensayar esta versión con los tonos e indicaciones elegidos. El QR del día sigue su propia publicación.</p>'+
       '<button class="primary" id="crear-enlace">Crear enlace de ensayo</button><div id="enlace-ensayo" role="status"></div>';
