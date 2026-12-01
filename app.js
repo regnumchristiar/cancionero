@@ -60,13 +60,21 @@ const paths = {
   cup: 'M6 3h12v5a6 6 0 0 1-12 0z M12 14v6 M7 21h10',
   heart: 'M12 20 3 11C-1 2 9 1 12 7c3-6 13-5 9 4z',
   door: 'M4 21V3h13v18 M2 21h18 M10 12h1',
+  hostia: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M12 8v8 M9 11h6',
+  caminar: 'M15.5 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0z M5 13l3-1 3-4 3 1 2 4 4 1 M12 9l-2 6 4 3 1 4 M10 15l-2 4-4 2',
+  estrellas: 'm9 3 1.8 5.4L16 10l-5.2 1.7L9 17l-1.8-5.3L2 10l5.2-1.6z M18 12l1.2 3.7L23 17l-3.8 1.2L18 22l-1.2-3.8L13 17l3.8-1.3z M18 2v5 M15.5 4.5h5',
+  espinas: 'M2.5 12c0-7 19-9 19-1s-19 11-19 1z M3 13c3-6 14-9 18-2 M4 16c5 2 13 1 16-3 M5 9 4 5l4 3 M11 7l2-4 1 4 M18 8l3-3-1 5 M18 16l2 3-4-2 M9 18l-2 3v-4',
+  paloma: 'M2 15l5 1C6 13 4 9 4 5c4 3 7 5 10 6-1-3 0-6 2-8l1 6c1-2 4-2 4 1l2 1-3 1c-2 6-7 8-13 6l-4 2 1-3z',
+  maria: 'M3 21c3-3 3-9 4-13 1-4 3-6 5-6s5 2 6 7c1 5 1 9 3 12z M8.5 10c1-1 2.5-3 3-4 1 2 3 3 4 4-.5 3-2 5-3.5 5s-3-2-3.5-5z M8 20l4-4 4 4',
+  adoracion: 'M12 2v5 M12 17v5 M2 12h5 M17 12h5 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0z M12 10v4 M10 12h4',
+  manos: 'm2 8 3-4 4 2-4 8-4-2z M22 8l-3-4-4 2 4 8 4-2z M8 8l3-1 3 1 M16 8l-3-1-4 4c1 2 2 2 4 0l5 4-2 2-4-3 M16 17l-2 2-4-3 M14 19l-2 1-6-5',
   spotify: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M5.5 9q6-3 13 1 M6.5 12q5-2.3 10.5 1 M8 15q4-1.5 8 1',
   youtube: 'M5 5.5h14q3 0 3 3v7q0 3-3 3H5q-3 0-3-3v-7q0-3 3-3z M10 9l5 3-5 3z',
   star: 'm12 2 3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z'
 };
 const icon = k =>
     '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[k] + '"/></svg>';
-const symbols = ['door', 'book', 'cross', 'cup', 'cup', 'heart', 'sun', 'star'];
+const symbols = ['door', 'book', 'cross', 'cup', 'hostia', 'heart', 'caminar', 'star', 'estrellas', 'espinas', 'paloma', 'maria', 'adoracion', 'manos'];
 const tag = t => '<span class="tag" data-color="' + (Math.max(0, etiquetas.indexOf(t)) % 4) + '">' +
     esc(t) + '</span>';
 function aviso(msg) {
@@ -133,7 +141,7 @@ function filtro(t) {
   const n = songs.filter(s => coincideFiltro(s,t)).length;
   return '<button class="filter ' + (t === filter ? 'active' : '') + '" data-filter="' + esc(t) +
       '" aria-pressed="' + (t === filter) + '">' +
-      icon(t.startsWith(prefijoFavoritas) ? 'star' : symbols[momentos.indexOf(t)] || (t ? 'leaf' : 'music')) +
+      icon(t.startsWith(prefijoFavoritas) ? 'star' : symbols[etiquetas.indexOf(t)] || (t ? 'leaf' : 'music')) +
       esc(nombreFiltro(t)) + '<small>' + n + '</small></button>';
 }
 function opcionFiltro(t) {
@@ -155,7 +163,7 @@ function repertorio() {
       esc(query) + '"></label><select class="mobile-filter" aria-label="Filtrar por etiqueta">' +
       '<optgroup label="Repertorio">' + ['', ...etiquetas].map(opcionFiltro).join('') +
       '</optgroup><optgroup label="Favoritas">' + personales.map(opcionFiltro).join('') + '</optgroup>' +
-      '</select><div id="lista"></div></section></div>';
+      '</select><div id="abecedario" role="group" aria-label="Ir a la inicial"></div><div id="lista"></div></section></div>';
   if (filter.startsWith(prefijoFavoritas)) {
     const seleccion = songs.filter(s => coincideFiltro(s,filter));
     const acciones = document.createElement('div');
@@ -178,6 +186,7 @@ function setFilter(t) {
   limite = 60;
   repertorio()
 }
+const inicial = s => ordenTitulo(s.titulo).normalize('NFC').charAt(0).toLocaleUpperCase('es').replace(/[ÁÉÍÓÚÜ]/g, v => normal(v).toUpperCase());
 function lista() {
   const q = normal(query.trim()),
         found = songs.filter(
@@ -185,12 +194,27 @@ function lista() {
                 (!q || normal(s.titulo + ' ' + s.texto).includes(q)));
   document.querySelector('#count').textContent =
       found.length + ' ' + (found.length === 1 ? 'canción' : 'canciones');
+  const indices = new Map();
+  found.forEach((s,i) => { if (!indices.has(inicial(s))) indices.set(inicial(s), i); });
+  const alfabeto = app.querySelector('#abecedario');
+  const letras = new Set([...indices.keys()].filter(k => !/^[A-ZÑ]$/.test(k)));
+  for (const k of 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ') letras.add(k);
+  alfabeto.innerHTML = [...letras].map(k => '<button type="button" aria-label="Ir a '+esc(k)+'" ' +
+      (indices.has(k) ? '' : 'disabled')+'>'+esc(k)+'</button>').join('');
+  alfabeto.onclick = e => {
+    const k = e.target.closest('button')?.textContent;
+    if (!indices.has(k)) return;
+    if (indices.get(k) >= limite) { limite = indices.get(k) + 60; lista(); }
+    const grupo = document.getElementById('inicial-'+k);
+    grupo.focus({preventScroll:true});
+    grupo.scrollIntoView({block:'start'});
+  };
   let letter = '';
   document.querySelector('#lista').innerHTML =
       found.slice(0, limite)
           .map(s => {
-            let k = ordenTitulo(s.titulo).normalize('NFC').charAt(0).toLocaleUpperCase('es').replace(/[ÁÉÍÓÚÜ]/g, v => normal(v).toUpperCase()),
-                divider = k === letter ? '' : '<div class="group-label">' + esc(k) + '</div>';
+            let k = inicial(s),
+                divider = k === letter ? '' : '<div class="group-label" tabindex="-1" id="inicial-'+esc(k)+'">' + esc(k) + '</div>';
             letter = k;
             return divider + '<div class="fila-canto"><a class="song" href="#canto/' + encodeURIComponent(s.id) +
                 '"><span class="music">' + icon('music') + '</span><div><div class="song-title">' +
@@ -856,7 +880,7 @@ function admin(id, pendiente = null) {
     e.preventDefault();
     if (pendiente?.eliminada) return;
     const f = new FormData(ed), et = f.getAll('etiqueta'), titulo = f.get('titulo').trim();
-    const texto = f.get('texto').replace(/\r/g, '').trimEnd();
+    const texto = limpiarTextoMusical(f.get('texto')).replace(/\r/g, '').trimEnd();
     if (!titulo || !texto.trim() || !et.length) return aviso('Completá título, letra y al menos una etiqueta.');
     publicarCambio({id:idEdicion, titulo, etiquetas:et, texto, autor:f.get('autor').trim(), spotify:f.get('spotify').trim(), youtube:f.get('youtube').trim()});
   };

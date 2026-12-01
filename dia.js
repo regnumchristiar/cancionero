@@ -82,7 +82,7 @@ async function verPublicacion(vivo = false) {
     const libro = await leerPublicacion('hoy/publicado.json');
     if (!panel.isConnected) return;
     if (!libro) {
-      panel.textContent = 'Todavía no hay un cancionerito publicado.';
+      panel.textContent = 'Todavía no hay un cancionero publicado.';
       return;
     }
     const cantos = libro.cantos.map((c,i) => ({...c,id:'dia/'+(libro.version || libro.fecha)+'/'+i+'/'+c.id}));
@@ -105,12 +105,12 @@ async function verPublicacion(vivo = false) {
 function prepararDia(libro) {
   // Publicar el tono elegido ahora, sin incluir el resto de los libros o preferencias del navegador.
   const copia = {...instantanea(libro), origenId:libro.id};
-  app.innerHTML = back('misa/'+encodeURIComponent(libro.id),'Volver al cancionerito')+
+  app.innerHTML = back('misa/'+encodeURIComponent(libro.id),'Volver al cancionero')+
       '<h1>Publicar cancionero del día</h1><h2>'+esc(libro.titulo)+'</h2><p>'+esc(fecha(libro.fecha))+
       '</p><details><summary>Vista previa de las letras para la asamblea</summary><article class="sheet">'+
       letrasAsamblea(copia)+'</article></details><form class="formbox" id="publicar-dia">'+
-      '<p>Este cancionerito reemplazará la publicación anterior. El enlace y el QR seguirán siendo los mismos.</p>'+
-      '<button class="primary">Publicar cancionerito</button><p role="status"></p></form>'+accesoAsamblea();
+      '<p>Este cancionero reemplazará la publicación anterior. El enlace y el QR seguirán siendo los mismos.</p>'+
+      '<button class="primary">Publicar cancionero</button><p role="status"></p></form>'+accesoAsamblea();
   const form = app.querySelector('#publicar-dia');
   form.onsubmit = async e => {
     e.preventDefault();
@@ -146,19 +146,19 @@ function prepararDia(libro) {
 }
 
 async function administrarDia(panel) {
-  panel.innerHTML = '<h2>Cancionerito publicado</h2><div aria-live="polite">Cargando…</div>';
+  panel.innerHTML = '<h2>Cancionero publicado</h2><div aria-live="polite">Cargando…</div>';
   const contenido = panel.querySelector('div');
   try {
     const datos = await consultarDia();
     const libro = datos.blanqueada ? null : datos.libro || await leerAnterior('hoy/publicado.json');
     if (!panel.isConnected) return;
     if (!libro) {
-      contenido.textContent = 'No hay ningún cancionerito publicado. El QR está listo para la próxima celebración.';
+      contenido.textContent = 'No hay ningún cancionero publicado. El QR está listo para la próxima celebración.';
       return;
     }
     const local = libro.origenId && libros.find(b => b.id === libro.origenId);
     contenido.innerHTML = '<h3>'+esc(libro.titulo)+'</h3><p>'+esc(fecha(libro.fecha))+' · '+
-        libro.cantos.length+' cantos</p><div class="actions"><a class="btn" href="#dia">Ver cancionerito</a>'+
+        libro.cantos.length+' cantos</p><div class="actions"><a class="btn" href="#dia">Ver cancionero</a>'+
         '<button class="tool" data-retirar>Despublicar y blanquear el QR</button>'+
         (local ? '<button class="tool" data-retirar data-local>Eliminar también de este dispositivo</button>' : '')+
         '</div><p role="status"></p>';
@@ -175,7 +175,7 @@ async function administrarDia(panel) {
           headers:{Authorization:'Bearer '+claveAdministrativa,'Content-Type':'application/json'},
           body:JSON.stringify({libro:null, anterior:datos.libro?.version ?? null})});
         if (r.status === 409) {
-          aviso('Otra persona cambió la publicación. Revisá el cancionerito actual.');
+          aviso('Otra persona cambió la publicación. Revisá el cancionero actual.');
           return administrarDia(panel);
         }
         if (!r.ok || (await r.json()).version !== null) throw new Error('No se pudo confirmar la baja. Revisá la conexión y la clave.');

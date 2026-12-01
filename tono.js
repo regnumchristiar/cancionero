@@ -6,7 +6,7 @@ const nombresNotas = {
   solfeo: ['Do Do# Re Re# Mi Fa Fa# Sol Sol# La La# Si', 'Do Reb Re Mib Mi Fa Solb Sol Lab La Sib Si']
 };
 const raiz = '(sol|do|re|mi|fa|la|si|[a-g])([#♯b♭]?)';
-const sufijo = '(?:(?:maj|min|sus|dim|add|aug|m|[°º+0-9]|/[0-9]+|\\([#b]?\\d+\\))*)';
+const sufijo = '(?:(?:maj|min|sus|dim|add|aug|m|[°º+0-9]|/[0-9]+|\\([#b]?\\d+[+-]?\\))*)';
 const simbolo = new RegExp('^' + raiz + '(' + sufijo + ')(?:/' + raiz + '(' + sufijo + '))?$', 'i');
 
 function moverNota(nombre, alteracion, pasos) {
@@ -49,7 +49,13 @@ function partesGuitarra(texto, desde = 0, hasta = texto.length) {
   return partes;
 }
 
+// Las letras copiadas de páginas de acordes suelen traer marcas sin ancho visual.
+function limpiarTextoMusical(texto) {
+  return texto.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '');
+}
+
 function unirAnotacionesMultilinea(texto) {
+  texto = limpiarTextoMusical(texto);
   if (!texto.includes('[')) return texto;
   return partesGuitarra(texto).map(p => p.nota ? p.texto.replace(/\r?\n/g, ' ') : p.texto).join('');
 }
@@ -68,6 +74,7 @@ function tokensMusicales(linea) {
 // Devuelve null para la letra. Conserva la columna inicial de cada símbolo
 // mientras haya espacio, incluso si cambia la longitud del acorde anterior.
 function lineaDeAcordes(linea, pasos = 0) {
+  linea = limpiarTextoMusical(linea);
   const fuente = linea.replace(/\t/g, '    ');
   let salida = '', cantidad = 0, finAnterior = 0;
   for (const token of tokensMusicales(fuente)) {
@@ -80,7 +87,7 @@ function lineaDeAcordes(linea, pasos = 0) {
         reemplazo = '[' + lineaDeAcordes(interior,pasos) + ']';
     } else if (!/^(?:intro:|\(x\d+\)|[.()|,:/–—-]+)$/i.test(marca)) {
       // Separadores de compás y paréntesis rodean acordes en varios originales.
-      const partes = marca.split(/([|–—-])/);
+      const partes = marca.split(/([|–—]|-(?!\)))/);
       for (let i = 0; i < partes.length; i += 2) {
         if (!partes[i]) continue;
         const exterior = partes[i].match(/^([(:\[]*)(.*?)([,.:\]]*)$/);

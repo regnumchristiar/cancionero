@@ -137,13 +137,6 @@
         texto(linea, margen, y, "SerifBold", 18);
         y -= 21;
       }
-      if (coleccion && canto.autor) {
-        for (const linea of lineasDeTitulo(canto.autor, "10px Arial", util)) {
-          if (y < pie + 22) avanzar();
-          texto(linea, margen, y, "Sans", 10);
-          y -= 14;
-        }
-      }
       y -= 3;
       const lineas = normalizar(unirAnotacionesMultilinea(canto.texto)).replace(/\r\n?/g, "\n").split("\n").map(expandirTabs);
       for (let i = 0; i < lineas.length; i++) {

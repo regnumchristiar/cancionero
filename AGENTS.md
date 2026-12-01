@@ -1,0 +1,1 @@
+En la interfaz y en los archivos nuevos del proyecto, usá «cancionero» tanto para el repertorio completo como para la selección de una celebración. Conservá los nombres originales de documentos históricos.

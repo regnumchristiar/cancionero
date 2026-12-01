@@ -37,3 +37,9 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 .indice-asamblea details>a{display:block;padding:6px 10px}.indice-asamblea summary{cursor:pointer}
 .piece[id]{scroll-margin-top:90px}
 #historial details{padding:8px 0}#historial pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+#abecedario{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 18px}
+#abecedario button{font:inherit;font-size:.86rem;font-weight:600;min-width:30px;min-height:32px;border:1px solid var(--linea);border-radius:6px;background:transparent;color:var(--vino);cursor:pointer}
+#abecedario button:enabled:hover,#abecedario button:focus-visible{background:var(--vino);color:white}
+#abecedario button:disabled{opacity:.4;cursor:default}
+.group-label{scroll-margin-top:5rem}
