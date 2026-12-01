@@ -114,7 +114,7 @@
     }
     nuevaPagina();
     if (!coleccion) {
-    for (const linea of lineasDeTitulo(misa.titulo || "Cancionerito de misa", "bold 25px Times", util)) {
+    for (const linea of lineasDeTitulo(misa.titulo || "Cancionero de misa", "bold 25px Times", util)) {
       if (y - 32 < pie) nuevaPagina();
       texto(linea, margen, y, "SerifBold", 25);
       y -= 30;
@@ -258,7 +258,7 @@
     const enlace = document.createElement("a");
     const url = URL.createObjectURL(blob);
     enlace.href = url;
-    enlace.download = [misa.titulo || "Cancionerito", misa.fecha, variante].filter(Boolean).join(" - ")
+    enlace.download = [misa.titulo || "Cancionero", misa.fecha, variante].filter(Boolean).join(" - ")
       .replace(/[/:*?"<>|\\]/g, "-").slice(0, 160) + ".pdf";
     document.body.append(enlace);
     enlace.click();
