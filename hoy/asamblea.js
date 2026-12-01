@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g,c => ({'&':'&amp;','<':'&lt;
   try {
     const libro = await leerPublicacion('publicado.json');
     if (!libro) {
-      panel.textContent = 'Todavía no hay un cancionerito publicado.';
+      panel.textContent = 'Todavía no hay un cancionero publicado.';
       return;
     }
     const fecha = new Date(libro.fecha+'T12:00:00').toLocaleDateString('es-AR',{dateStyle:'long'});
