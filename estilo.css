@@ -46,3 +46,55 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
 .volver-buscador{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--vino);cursor:pointer}
 .volver-buscador .icon{width:19px;height:19px}
 .volver-buscador:hover,.volver-buscador:focus-visible{background:var(--suave)}
+
+.cambiar-tema{flex:none;align-self:center}
+.cambiar-tema .sol,[data-tema="noche"] .cambiar-tema .luna{display:none}
+[data-tema="noche"] .cambiar-tema .sol{display:inline-block}
+@media(min-width:731px) and (max-width:980px){
+  .top:has(>nav+.cambiar-tema){flex-wrap:wrap;gap:6px 20px;padding-top:12px}
+  .top:has(>nav+.cambiar-tema) nav{order:1;width:100%;min-height:40px}
+}
+@media(max-width:730px){
+  .top:has(>.cambiar-tema){position:relative;min-height:57px}
+  .top>.cambiar-tema{position:absolute;inset-block-start:11px;inset-inline-end:clamp(20px,5vw,74px);padding:6px 8px;font-size:12px}
+}
+
+:root[data-tema="noche"]{
+  color-scheme:dark;
+  --papel:#201a20;
+  --tinta:#f2e8e0;
+  --vino:#efb3c4;
+  --oro:#e0b880;
+  --linea:#493943;
+  --gris:#c6b5bf;
+  --suave:#382a36;
+  --superficie:#2a222b;
+  --interactivo:#332732;
+  --relleno:#74354e;
+}
+[data-tema="noche"] header,
+[data-tema="noche"] .sheet,
+[data-tema="noche"] .formbox,
+[data-tema="noche"] .search{background:var(--superficie);border-color:var(--linea)}
+[data-tema="noche"] .hero{background:linear-gradient(110deg,#362031,#583045 68%,#63384b)}
+[data-tema="noche"] .top img{filter:brightness(0) saturate(100%) invert(82%) sepia(9%) saturate(1250%) hue-rotate(294deg)}
+[data-tema="noche"] .marca-pilar span{border-color:var(--linea)}
+[data-tema="noche"] :is(.btn,.tool,input:not([type="checkbox"]),textarea,select){background:var(--interactivo);border-color:var(--linea);color:var(--tinta)}
+[data-tema="noche"] :is(.filter.active,.filter:hover,.song:hover,.tool:hover,.btn:hover){background:var(--suave)}
+[data-tema="noche"] :is(.primary,.scrollbar){background:var(--relleno);border-color:#ae617d;color:white}
+[data-tema="noche"] .hero .btn{color:var(--tinta);border-color:#9f687d;background:#492c40}
+[data-tema="noche"] .song .music{background:#3c302c;border-color:#584538;color:#edc79c}
+[data-tema="noche"] .song .end{color:var(--gris)}
+[data-tema="noche"] .tag{background:#413528;color:#f0d2a7}
+[data-tema="noche"] .tag[data-color="1"]{background:#303c2f;color:#d0e4c3}
+[data-tema="noche"] .tag[data-color="2"]{background:#49313e;color:#f3bdd2}
+[data-tema="noche"] .tag[data-color="3"]{background:#263b41;color:#bae3e9}
+[data-tema="noche"] #abecedario button:is(:hover,:focus-visible){color:var(--papel)}
+
+@media(max-width:730px){
+  .top nav{flex-wrap:nowrap;gap:clamp(6px,2vw,15px);overflow-x:auto}
+  .top nav a{flex:none;white-space:nowrap;font-size:clamp(11px,3.3vw,13px)}
+}
+@media(max-width:350px){
+  .top nav{margin-inline:-8px;gap:5px}
+}
