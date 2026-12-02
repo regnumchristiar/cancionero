@@ -130,3 +130,14 @@ details{margin:20px 0 0}summary{cursor:pointer;color:var(--vino);font-weight:600
     max-width:calc(2 * var(--ancho-columna,65ch) + clamp(24px,5vw,72px));
   }
 }
+
+.barra-atril .alternar-atril{display:none}
+@media(max-width:730px), (hover:none) and (max-height:550px){
+  .barra-atril{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+  .barra-atril .actions{display:flex}
+  .barra-atril .alternar-atril{display:inline-flex;align-self:start;min-width:36px}
+  .barra-atril.plegada{background:transparent;border-color:transparent;pointer-events:none}
+  .barra-atril.plegada .actions{display:none}
+  .barra-atril.plegada .alternar-atril{grid-column:2;pointer-events:auto}
+  .barra-atril.plegada .alternar-atril .icon{transform:rotate(180deg)}
+}

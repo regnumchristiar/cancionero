@@ -24,6 +24,27 @@ function verAtril(libro, volver, guardarTono) {
   if (!libro.cantos.length) return perdido();
   document.body.classList.add("modo-atril");
   let indice = 0, activo = true, bloqueo;
+  const celular = matchMedia('(max-width:730px), (hover:none) and (max-height:550px)');
+  let alternarBarra, botones, inicioDesplazamiento = 0;
+  function plegarBarra(plegada) {
+    const barra = alternarBarra.parentElement;
+    if (plegada && botones.contains(document.activeElement)) alternarBarra.focus({preventScroll:true});
+    barra.classList.toggle('plegada', plegada);
+    const etiqueta = plegada ? 'Mostrar controles' : 'Ocultar controles';
+    alternarBarra.setAttribute('aria-expanded', String(!plegada));
+    alternarBarra.setAttribute('aria-label', etiqueta);
+    alternarBarra.title = etiqueta;
+    inicioDesplazamiento = window.scrollY;
+  }
+  function plegarAlDesplazar() {
+    if (!celular.matches || !alternarBarra || alternarBarra.getAttribute('aria-expanded') === 'false') return;
+    const posicion = Math.max(0, window.scrollY);
+    inicioDesplazamiento = Math.min(inicioDesplazamiento, posicion);
+    if (posicion - inicioDesplazamiento >= 28) plegarBarra(true);
+  }
+  function ajustarBarra() {
+    if (alternarBarra) plegarBarra(false);
+  }
   async function mantenerPantalla() {
     if (!activo || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
     try {
@@ -34,12 +55,16 @@ function verAtril(libro, volver, guardarTono) {
   }
   document.addEventListener('visibilitychange', mantenerPantalla);
   window.addEventListener('pagehide', liberar);
+  window.addEventListener('scroll', plegarAlDesplazar, {passive:true});
+  celular.addEventListener('change', ajustarBarra);
   function liberar() {
     activo = false;
     document.body.classList.remove("modo-atril");
     bloqueo?.release().catch(() => {});
     document.removeEventListener('visibilitychange', mantenerPantalla);
     window.removeEventListener('pagehide', liberar);
+    window.removeEventListener('scroll', plegarAlDesplazar);
+    celular.removeEventListener('change', ajustarBarra);
     salirDelAtril = () => {};
   }
   salirDelAtril = liberar;
@@ -49,7 +74,8 @@ function verAtril(libro, volver, guardarTono) {
     observador?.disconnect();
     const canto = libro.cantos[indice], siguiente = libro.cantos[indice+1];
     const salida = '<a class="primary salir-atril" href="'+esc(volver)+'">← Salir del atril</a>';
-    app.innerHTML = '<div class="barra-atril">'+controles(null,salida)+'</div>'+
+    app.innerHTML = '<div class="barra-atril">'+controles(null,salida)+
+        '<button type="button" class="tool alternar-atril" aria-controls="controles-atril">'+icon('subir')+'</button></div>'+
         '<article class="sheet hoja-centrada"><div class="titulo-atril">'+(libro.titulo ? '<p class="muted">'+
         esc([libro.titulo, (indice+1)+' / '+libro.cantos.length, canto.seccion].filter(Boolean).join(' · '))+'</p>' : '')+
         '<h1 tabindex="-1">'+esc(canto.titulo)+'</h1></div>'+
@@ -58,7 +84,10 @@ function verAtril(libro, volver, guardarTono) {
         (siguiente ? '<p>Sigue · '+esc([siguiente.seccion,siguiente.titulo].filter(Boolean).join(' · '))+'</p>' : '')+
         '<div><button class="btn" id="anterior" '+(indice===0?'disabled':'')+'>← Anterior</button>'+
         '<button class="primary" id="siguiente" '+(!siguiente?'disabled':'')+'>Siguiente →</button></div></div>' : '');
-    const botones = app.querySelector('.barra-atril .actions');
+    botones = app.querySelector('.barra-atril .actions');
+    botones.id = 'controles-atril';
+    alternarBarra = app.querySelector('.alternar-atril');
+    alternarBarra.onclick = () => plegarBarra(alternarBarra.getAttribute('aria-expanded') === 'true');
     const tono = app.querySelector('.sheet .tono');
     if (tono) {
       const original = tono.querySelector('.original');
@@ -81,6 +110,7 @@ function verAtril(libro, volver, guardarTono) {
     activarTonos([canto],guardarTono,tono);
     app.querySelector('h1').focus({preventScroll:true});
     window.scrollTo(0,0);
+    plegarBarra(false);
   }
   mostrar();
 }
