@@ -86,9 +86,9 @@ async function verPublicacion(vivo = false) {
       return;
     }
     const cantos = libro.cantos.map((c,i) => ({...c,id:'dia/'+(libro.version || libro.fecha)+'/'+i+'/'+c.id}));
-    if (vivo) return enVivo({...libro,cantos}, '#dia');
+    if (vivo) return verAtril({...libro,cantos}, '#dia');
     panel.innerHTML = '<div class="eyebrow">'+esc(fecha(libro.fecha))+'</div><h2>'+esc(libro.titulo)+'</h2>'+
-        '<details><summary>Enlace y QR para la asamblea</summary>'+accesoAsamblea()+'</details><div class="actions"><a class="primary" href="#vivo-dia">En vivo</a><button class="btn" id="pdf-letras">Descargar PDF solo letras</button><button class="btn" id="pdf-acordes">Descargar PDF con acordes</button></div>'+controles()+
+        '<details><summary>Enlace y QR para la asamblea</summary>'+accesoAsamblea()+'</details><div class="actions"><a class="primary" href="#atril-dia">Vista atril</a><button class="btn" id="pdf-letras">Descargar PDF solo letras</button><button class="btn" id="pdf-acordes">Descargar PDF con acordes</button></div>'+controles()+
         '<article class="sheet">'+cantos.map(c => '<section class="piece">'+
         (c.seccion ? '<p class="eyebrow">'+esc(c.seccion)+'</p>' : '')+'<h2>'+esc(c.titulo)+'</h2>'+
         fichaMusical(c)+'</section>').join('')+'</article>';

@@ -2,6 +2,17 @@
 function ajustarVersos(contenedor) {
   const bloque = contenedor.querySelector('.lyrics');
   if (!bloque || !bloque.clientWidth) return;
+  const pares = contenedor.querySelectorAll('.pair');
+  if (contenedor.classList.contains('hoja-centrada')) {
+    let anchoContenido = 0;
+    for (const par of pares) {
+      if (par.dataset.original === undefined) par.dataset.original = par.textContent;
+      for (const fila of par.dataset.original.replace(/\t/g, '    ').split('\n')) {
+        anchoContenido = Math.max(anchoContenido, fila.trimEnd().length);
+      }
+    }
+    contenedor.style.setProperty('--ancho-columna', (anchoContenido + 1) + 'ch');
+  }
   const estilo = getComputedStyle(bloque);
   const medida = document.createElement('canvas').getContext('2d');
   medida.font = estilo.fontSize + ' ' + estilo.fontFamily;
@@ -9,7 +20,7 @@ function ajustarVersos(contenedor) {
   const ancho = (bloque.clientWidth - (columnas - 1) * (parseFloat(estilo.columnGap) || 0)) / columnas;
   const maximo = Math.max(12, Math.floor(ancho / medida.measureText('M').width) - 1);
 
-  for (const par of contenedor.querySelectorAll('.pair')) {
+  for (const par of pares) {
     if (par.dataset.original === undefined) {
       par.dataset.original = par.textContent;
     }

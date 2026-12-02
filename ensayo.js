@@ -19,8 +19,10 @@ function instantanea(libro) {
     cantos:libro.cantos.map(c => ({id:c.id, titulo:c.titulo, seccion:c.seccion, texto:textoPreparado(c)}))};
 }
 
-let salirDeVivo = () => {};
-function enVivo(libro, volver, guardarTono) {
+let salirDelAtril = () => {};
+function verAtril(libro, volver, guardarTono) {
+  if (!libro.cantos.length) return perdido();
+  document.body.classList.add("modo-atril");
   let indice = 0, activo = true, bloqueo;
   async function mantenerPantalla() {
     if (!activo || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
@@ -34,28 +36,49 @@ function enVivo(libro, volver, guardarTono) {
   window.addEventListener('pagehide', liberar);
   function liberar() {
     activo = false;
+    document.body.classList.remove("modo-atril");
     bloqueo?.release().catch(() => {});
     document.removeEventListener('visibilitychange', mantenerPantalla);
     window.removeEventListener('pagehide', liberar);
-    salirDeVivo = () => {};
+    salirDelAtril = () => {};
   }
-  salirDeVivo = liberar;
+  salirDelAtril = liberar;
   mantenerPantalla();
   function mostrar() {
     stop();
     observador?.disconnect();
     const canto = libro.cantos[indice], siguiente = libro.cantos[indice+1];
-    app.innerHTML = '<a class="back" href="'+esc(volver)+'">← Salir de En vivo</a><div class="eyebrow">'+
-        esc(libro.titulo)+' · '+(indice+1)+' / '+libro.cantos.length+'</div>' +
-        '<p class="muted">'+esc(canto.seccion)+'</p><h1 tabindex="-1">'+esc(canto.titulo)+'</h1>'+
-        controles()+'<article class="sheet">'+fichaMusical(canto)+'</article><div class="paso-vivo">'+
+    const salida = '<a class="primary salir-atril" href="'+esc(volver)+'">← Salir del atril</a>';
+    app.innerHTML = '<div class="barra-atril">'+controles(null,salida)+'</div>'+
+        '<article class="sheet hoja-centrada"><div class="titulo-atril">'+(libro.titulo ? '<p class="muted">'+
+        esc([libro.titulo, (indice+1)+' / '+libro.cantos.length, canto.seccion].filter(Boolean).join(' · '))+'</p>' : '')+
+        '<h1 tabindex="-1">'+esc(canto.titulo)+'</h1></div>'+
+        fichaMusical(canto)+'</article>'+
+        (libro.titulo ? '<div class="paso-vivo">'+
         (siguiente ? '<p>Sigue · '+esc([siguiente.seccion,siguiente.titulo].filter(Boolean).join(' · '))+'</p>' : '')+
         '<div><button class="btn" id="anterior" '+(indice===0?'disabled':'')+'>← Anterior</button>'+
-        '<button class="primary" id="siguiente" '+(!siguiente?'disabled':'')+'>Siguiente →</button></div></div>';
-    app.querySelector('#anterior').onclick = () => { indice--; mostrar(); };
-    app.querySelector('#siguiente').onclick = () => { indice++; mostrar(); };
-    lectura();
-    activarTonos([canto],guardarTono);
+        '<button class="primary" id="siguiente" '+(!siguiente?'disabled':'')+'>Siguiente →</button></div></div>' : '');
+    const botones = app.querySelector('.barra-atril .actions');
+    const tono = app.querySelector('.sheet .tono');
+    if (tono) {
+      const original = tono.querySelector('.original');
+      original.textContent = '↺';
+      original.setAttribute('aria-label','Restablecer tono');
+      original.title = 'Restablecer tono';
+      botones.querySelector('#scroll').before(tono);
+    }
+    const tema = document.querySelector('header .cambiar-tema').cloneNode(true);
+    tema.removeAttribute('id');
+    tema.lastChild.textContent = '';
+    tema.setAttribute('aria-label','Modo noche');
+    tema.title = 'Modo noche';
+    botones.append(tema);
+    if (libro.titulo) {
+      app.querySelector('#anterior').onclick = () => { indice--; mostrar(); };
+      app.querySelector('#siguiente').onclick = () => { indice++; mostrar(); };
+    }
+    lectura(true);
+    activarTonos([canto],guardarTono,tono);
     app.querySelector('h1').focus({preventScroll:true});
     window.scrollTo(0,0);
   }
@@ -98,9 +121,9 @@ async function verEnsayo(id,vivo) {
     const {libro} = await r.json();
     if (!panel.isConnected) return;
     libro.cantos = libro.cantos.map((c,i) => ({...c,id:'ensayo/'+id+'/'+i}));
-    if (vivo) return enVivo(libro,'#ensayo/'+id);
+    if (vivo) return verAtril(libro,'#ensayo/'+id);
     panel.innerHTML = '<p>'+esc(fecha(libro.fecha))+'</p><h2>'+esc(libro.titulo)+'</h2>'+
-        '<a class="primary" href="#vivo-ensayo/'+encodeURIComponent(id)+'">En vivo</a>'+controles()+
+        '<a class="primary" href="#atril-ensayo/'+encodeURIComponent(id)+'">Vista atril</a>'+controles()+
         '<article class="sheet">'+libro.cantos.map(c=>'<section class="piece"><p class="eyebrow">'+
         esc(c.seccion)+'</p><h2>'+esc(c.titulo)+'</h2>'+fichaMusical(c)+'</section>').join('')+'</article>';
     lectura();

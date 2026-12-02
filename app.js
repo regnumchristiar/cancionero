@@ -271,7 +271,7 @@ function fichaMusical(canto) {
       '<button class="tool original" data-pasos="0">Restablecer</button></div>' : '';
   return '<div class="musica">'+control+estrofas(textoPreparado(canto))+'</div>';
 }
-function activarTonos(cantos, guardarTono) {
+function activarTonos(cantos, guardarTono, controlAtril) {
   const fichas = [...app.querySelectorAll('.musica')];
   function mostrar(ficha,pasos) {
     const estado = ficha.querySelector('output');
@@ -283,8 +283,9 @@ function activarTonos(cantos, guardarTono) {
   }
   fichas.forEach((ficha,i) => {
     const canto = cantos[i];
-    mostrar(ficha, pasosDe(canto));
-    ficha.querySelectorAll('[data-pasos]').forEach(boton => boton.onclick = () => {
+    const control = controlAtril || ficha;
+    mostrar(control, pasosDe(canto));
+    control.querySelectorAll('[data-pasos]').forEach(boton => boton.onclick = () => {
       const cambio = Number(boton.dataset.pasos);
       const pasos = cambio ? pasosDe(canto) + cambio : 0;
       if (guardarTono) {
@@ -296,7 +297,7 @@ function activarTonos(cantos, guardarTono) {
       fichas.forEach((otra,j) => {
         if (guardarTono ? cantos[j] !== canto : cantos[j].id !== canto.id) return;
         otra.querySelector('.lyrics').outerHTML = estrofas(textoPreparado(cantos[j]));
-        mostrar(otra,pasos);
+        mostrar(control === ficha ? otra : control,pasos);
       });
       ajustarVersos(app.querySelector('.sheet'));
     });
@@ -324,9 +325,9 @@ function estrofas(texto) {
           .join('') +
       '</div>'
 }
-function controles(cancion) {
+function controles(cancion, acceso = "") {
   const enlaces = cancion ? enlaceMusical(cancion.spotify, 'Spotify') + enlaceMusical(cancion.youtube, 'YouTube') : '';
-  return '<div class="actions"><button class="tool" id="menos" aria-label="Achicar letra">A−</button><button class="tool" id="mas" aria-label="Agrandar letra">A+</button><button class="tool" id="cols" aria-pressed="' +
+  return '<div class="actions">' + acceso + '<button class="tool" id="menos" aria-label="Achicar letra">A−</button><button class="tool" id="mas" aria-label="Agrandar letra">A+</button><button class="tool" id="cols" aria-pressed="' +
       !!prefs.doble +
       '">Dos columnas</button><button class="tool" id="scroll">▶ Desplazar</button><select id="vel" aria-label="Velocidad de desplazamiento">' +
       [[16, 'Lento'], [32, 'Medio'], [52, 'Rápido']]
@@ -343,16 +344,25 @@ function stop() {
   let b = document.querySelector('#scroll');
   if (b) b.textContent = '▶ Desplazar'
 }
-function lectura() {
+function lectura(atril = false) {
+  const pantallaAncha = matchMedia('(min-width:750px) and (orientation:landscape)');
+  const columnas = document.querySelector('#cols');
+  let dobleAtril = atril && read('columnas-atril', true);
+  function indicarColumnas() {
+    columnas.setAttribute('aria-pressed', atril ? dobleAtril && pantallaAncha.matches : !!prefs.doble);
+  }
   let box = app.querySelector('.sheet');
   function apply() {
     box.style.setProperty('--letra', prefs.size + 'px');
-    box.classList.toggle('double', prefs.doble);
-    document.querySelector('#cols').setAttribute('aria-pressed', !!prefs.doble);
+    box.classList.toggle('double', atril ? dobleAtril : prefs.doble);
+    indicarColumnas();
     ajustarVersos(box)
   }
   apply();
-  observador = new ResizeObserver(() => ajustarVersos(box));
+  observador = new ResizeObserver(() => {
+    indicarColumnas();
+    ajustarVersos(box);
+  });
   observador.observe(box);
   for (let [k, d] of [['menos', -1], ['mas', 1]])
     document.getElementById(k).onclick = () => {
@@ -360,12 +370,17 @@ function lectura() {
       apply();
       save('lectura', prefs)
     };
-  document.querySelector('#cols').onclick = () => {
-    prefs.doble = !prefs.doble;
+  columnas.onclick = () => {
+    if (atril) {
+      if (!pantallaAncha.matches) return aviso('Giralo a horizontal en una pantalla de al menos 750 px para usar dos columnas.');
+      dobleAtril = !dobleAtril;
+      save('columnas-atril', dobleAtril);
+    } else {
+      prefs.doble = !prefs.doble;
+      save('lectura', prefs);
+      if (prefs.doble && !pantallaAncha.matches) aviso('Las dos columnas se activan en tablet apaisada.');
+    }
     apply();
-    save('lectura', prefs);
-    if (prefs.doble && !matchMedia('(min-width:750px) and (orientation:landscape)').matches)
-      aviso('Las dos columnas se activan en tablet apaisada.')
   };
   document.querySelector('#vel').onchange = e => {
     prefs.vel = Number(e.target.value);
@@ -494,7 +509,7 @@ function canto(id) {
   app.innerHTML = back('repertorio', 'Repertorio') + '<div class="tags">' +
       s.etiquetas.map(tag).join('') + '</div><div class="titulo-canto"><h1>' + esc(s.titulo) + '</h1>' +
       '<div class="acciones-titulo">' + estrella(s) + (pista ? '<button id="escuchar" class="estrella" aria-label="Reproducir en Spotify" title="Reproducir en Spotify">▶</button>' : '') + '</div></div>' + (s.autor ? '<p class="muted autor-canto">Autor/a · ' + esc(s.autor) + '</p>' : '') +
-      controles(s) + (pista ? '<div id="reproductor" hidden></div>' : '') + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
+      controles(s, '<a class="primary abrir-atril" href="#atril-canto/' + encodeURIComponent(id) + '">Vista atril</a>') + (pista ? '<div id="reproductor" hidden></div>' : '') + '<article class="sheet">' + fichaMusical(s) + '</article><a class="btn" href="#editar/' +
       encodeURIComponent(id) + '">Editar canción</a>';
   lectura();
   activarTonos([s]);
@@ -723,7 +738,7 @@ function misa(id) {
   if (!b) return perdido();
   app.innerHTML = back('misas', 'Mis cancioneros') + '<div class="eyebrow">' + esc(fecha(b.fecha)) +
       '</div><h1>' + esc(b.titulo) +
-      '</h1><div class="actions"><a class="primary" href="#vivo/'+encodeURIComponent(id)+'">En vivo</a>' +
+      '</h1><div class="actions"><a class="primary" href="#atril/'+encodeURIComponent(id)+'">Vista atril</a>' +
       '<a class="btn" href="#duplicar/'+encodeURIComponent(id)+'">Usar como base</a><a class="btn" href="#compartir/'+encodeURIComponent(id)+'">Compartir borrador</a><button class="btn" id="pdf">↓ Descargar PDF</button><a class="btn" href="#armar/' +
       encodeURIComponent(id) + '">Editar selección</a><a class="btn" href="#publicar/' +
       encodeURIComponent(id) + '">Publicar como cancionero del día</a><a class="btn" href="#administrar-dia">Gestionar publicación</a><button class="tool" id="borrar-libro">Eliminar de este dispositivo</button></div>' + controles() + '<article class="sheet">' +
@@ -901,7 +916,7 @@ function perdido() {
       '<h1>No se encontró esta página</h1><p>Los cancioneros guardados están disponibles en el navegador donde los armaste.</p>'
 }
 function route() {
-  salirDeVivo();
+  salirDelAtril();
   reproductorSpotify?.destroy();
   reproductorSpotify = null;
   observador?.disconnect();
@@ -939,9 +954,15 @@ function route() {
       armar(id);
       break;
     case 'duplicar': armar(id,true); break;
-    case 'vivo': {
+    case 'atril-canto': {
+      const cancion = byId.get(id);
+      if (cancion) verAtril({cantos:[cancion]}, '#canto/'+encodeURIComponent(id));
+      else perdido();
+      break;
+    }
+    case 'atril': case 'vivo': {
       const libro = libros.find(b => b.id === id);
-      if (libro) enVivo(libro, '#misa/'+encodeURIComponent(id), (c,pasos) => guardarTonoLibro(libro,c,pasos));
+      if (libro) verAtril(libro, '#misa/'+encodeURIComponent(id), (c,pasos) => guardarTonoLibro(libro,c,pasos));
       else perdido();
       break;
     }
@@ -950,8 +971,8 @@ function route() {
       if (!libro) perdido(); else if (!claveAdministrativa) pedirClave(); else compartirEnsayo(libro);
       break;
     }
-    case 'ensayo': case 'vivo-ensayo': verEnsayo(id,p==='vivo-ensayo'); break;
-    case 'vivo-dia': verPublicacion(true); break;
+    case 'ensayo': case 'atril-ensayo': case 'vivo-ensayo': verEnsayo(id,p!=='ensayo'); break;
+    case 'atril-dia': case 'vivo-dia': verPublicacion(true); break;
     case 'misa':
       misa(id);
       break;
