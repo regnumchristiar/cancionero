@@ -74,7 +74,7 @@ function verAtril(libro, volver, guardarTono) {
     observador?.disconnect();
     const canto = libro.cantos[indice], siguiente = libro.cantos[indice+1];
     const salida = '<a class="primary salir-atril" href="'+esc(volver)+'">← Salir del atril</a>';
-    app.innerHTML = '<div class="barra-atril">'+controles(null,salida)+
+    app.innerHTML = '<div class="barra-atril">'+controles(null,salida,true)+
         '<button type="button" class="tool alternar-atril" aria-controls="controles-atril">'+icon('subir')+'</button></div>'+
         '<article class="sheet hoja-centrada"><div class="titulo-atril">'+(libro.titulo ? '<p class="muted">'+
         esc([libro.titulo, (indice+1)+' / '+libro.cantos.length, canto.seccion].filter(Boolean).join(' · '))+'</p>' : '')+
@@ -101,7 +101,7 @@ function verAtril(libro, volver, guardarTono) {
     tema.lastChild.textContent = '';
     tema.setAttribute('aria-label','Modo noche');
     tema.title = 'Modo noche';
-    botones.append(tema);
+    botones.querySelector('#cols').after(tema);
     if (libro.titulo) {
       app.querySelector('#anterior').onclick = () => { indice--; mostrar(); };
       app.querySelector('#siguiente').onclick = () => { indice++; mostrar(); };

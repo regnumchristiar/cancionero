@@ -325,13 +325,14 @@ function estrofas(texto) {
           .join('') +
       '</div>'
 }
-function controles(cancion, acceso = "") {
+function controles(cancion, acceso = "", atril = false) {
+  const velocidades = atril ? [[16, '0.5x'], [32, '1x'], [52, '1.5x']] :
+      [[16, 'Lento'], [32, 'Medio'], [52, 'Rápido']];
   const enlaces = cancion ? enlaceMusical(cancion.spotify, 'Spotify') + enlaceMusical(cancion.youtube, 'YouTube') : '';
   return '<div class="actions">' + acceso + '<button class="tool" id="menos" aria-label="Achicar letra">A−</button><button class="tool" id="mas" aria-label="Agrandar letra">A+</button><button class="tool" id="cols" aria-pressed="' +
       !!prefs.doble +
       '">Dos columnas</button><button class="tool" id="scroll">▶ Desplazar</button><select id="vel" aria-label="Velocidad de desplazamiento">' +
-      [[16, 'Lento'], [32, 'Medio'], [52, 'Rápido']]
-          .map(
+      velocidades.map(
               ([n, v]) => '<option value="' + n + '" ' + (n === prefs.vel ? 'selected' : '') + '>' + v +
                   '</option>')
           .join('') +
@@ -400,7 +401,8 @@ function lectura(atril = false) {
     let last = 0, rest = 0;
     function move(t) {
       if (last) {
-        rest += Math.min(100, t - last) * prefs.vel / 1000;
+        const velocidad = atril && prefs.vel === 52 ? 1.5 * 32 : prefs.vel;
+        rest += Math.min(100, t - last) * velocidad / 1000;
         if (rest >= 1) {
           scrollBy(0, Math.floor(rest));
           rest %= 1
